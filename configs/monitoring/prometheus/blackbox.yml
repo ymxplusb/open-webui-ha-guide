@@ -1,0 +1,88 @@
+modules:
+  http_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+      preferred_ip_protocol: "ip4"
+      follow_redirects: true
+      fail_if_ssl: false
+      fail_if_not_ssl: false
+      tls_config:
+        insecure_skip_verify: true
+
+  tcp_connect:
+    prober: tcp
+    timeout: 10s
+    tcp:
+      preferred_ip_protocol: "ip4"
+
+  icmp:
+    prober: icmp
+    timeout: 5s
+    icmp:
+      preferred_ip_protocol: "ip4"
+
+  # Added 2026-09-05 for Kafka SASL_SSL cert-expiry monitoring (ksec1-3).
+  # probe_ssl_earliest_cert_expiry is read from the chain the broker presents,
+  # which does not require verification. The int-EXAMPLE-CA root cannot be mounted
+  # into this container without recreating it, so chain VALIDITY is asserted
+  # on each node by kafka-saslssl-health.sh instead. Expiry only, here.
+  tcp_tls_connect:
+    prober: tcp
+    timeout: 10s
+    tcp:
+      preferred_ip_protocol: "ip4"
+      tls: true
+      tls_config:
+        insecure_skip_verify: true
+
+  # --- OP #1067 (Platform: chat HA + data lake). Same TLS stance as http_2xx (expiry read, chain not verified here;
+  #     the int-EXAMPLE-CA root is not mounted in this container). SNI + Host pinned so a node/VIP IP can be probed
+  #     as the real vhost.
+  http_2xx_chat_int:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: "ip4"
+      follow_redirects: false
+      valid_status_codes: [200]
+      headers:
+        Host: chat.int.example.internal
+      tls_config:
+        server_name: chat.int.example.internal
+        insecure_skip_verify: true
+
+  http_2xx_chat_public:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: "ip4"
+      follow_redirects: false
+      valid_status_codes: [200]
+      headers:
+        Host: chat.example.com
+      tls_config:
+        server_name: chat.example.com
+        insecure_skip_verify: true
+
+  http_2xx_lake_public:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: "ip4"
+      follow_redirects: false
+      valid_status_codes: [200]
+      headers:
+        Host: lake.example.com
+      tls_config:
+        server_name: lake.example.com
+        insecure_skip_verify: true
+
+  http_ollama_tags:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: "ip4"
+      valid_status_codes: [200]
+      fail_if_body_not_matches_regexp: ['"models"\s*:\s*\[\s*\{']

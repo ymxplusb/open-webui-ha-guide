@@ -1,0 +1,21 @@
+{
+  "_note": "Exported read-only from the live Postgres config of Open WebUI v0.13.4 (owui-db .168) on 2026-11-24 for OP #1074. Secrets replaced by <secret: vault-path#field>; never commit a filled copy.",
+  "ldap.enable": true,
+  "ldap.group.enable_creation": false,
+  "ldap.group.enable_management": false,
+  "ldap.server.app_dn": "CN=svc-openwebui-ldap,OU=EXAMPLE,DC=int,DC=example,DC=internal",
+  "ldap.server.app_password": "<secret: creds/infra-accounts/ad/svc-openwebui-ldap#password>",
+  "ldap.server.attribute_for_groups": "memberOf",
+  "ldap.server.attribute_for_mail": "userPrincipalName",
+  "ldap.server.attribute_for_username": "sAMAccountName",
+  "ldap.server.ca_cert_file": "/etc/open-webui/int-EXAMPLE-CA.crt",
+  "ldap.server.ciphers": "ALL",
+  "ldap.server.default_email_domain": "",
+  "ldap.server.host": "dc1.int.example.internal",
+  "ldap.server.label": "example AD",
+  "ldap.server.port": 636,
+  "ldap.server.search_filter": "(memberOf:1.2.840.113556.1.4.1941:=CN=OpenWebUI-Users,OU=EXAMPLE,DC=int,DC=example,DC=internal)",
+  "ldap.server.use_tls": true,
+  "ldap.server.users_dn": "DC=int,DC=example,DC=internal",
+  "ldap.server.validate_cert": true
+}

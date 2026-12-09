@@ -1,0 +1,49 @@
+{
+  "_note": "Exported read-only from the live Postgres config of Open WebUI v0.13.4 (owui-db .168) on 2026-11-24 for OP #1074. Secrets replaced by <secret: vault-path#field>; never commit a filled copy. POST body for /api/v1/configs/terminal_servers is {\"TERMINAL_SERVER_CONNECTIONS\": [...]}.",
+  "TERMINAL_SERVER_CONNECTIONS": [
+    {
+      "id": "ollama1-coding",
+      "name": "Coding Workspace",
+      "enabled": true,
+      "url": "https://owui-sidecars.int.example.internal:8443/term/coding",
+      "path": "/openapi.json",
+      "key": "<secret: creds/apps/openwebui/toolhost/coding-terminal#api_key>",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "config": {
+        "chat_uploads": "filesystem",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ],
+        "working_directory_context": true,
+        "user_shell_tools": "auto"
+      },
+      "server_type": "terminal"
+    },
+    {
+      "id": "ollama1-antigravity",
+      "name": "Antigravity Workspace",
+      "enabled": true,
+      "url": "https://owui-sidecars.int.example.internal:8443/term/antigravity",
+      "path": "/openapi.json",
+      "key": "<secret: creds/apps/openwebui/toolhost/antigravity-terminal#api_key>",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "config": {
+        "chat_uploads": "filesystem",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "server_type": "terminal"
+    }
+  ]
+}

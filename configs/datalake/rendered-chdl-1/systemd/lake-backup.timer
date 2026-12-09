@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly ClickHouse lake backup (OP #1065)
+
+[Timer]
+OnCalendar=*-*-* 03:15 America/Denver
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

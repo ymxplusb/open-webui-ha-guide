@@ -1,0 +1,20 @@
+[
+  {
+    "id": "595d880f-9a4d-4560-85b4-52db807248e9",
+    "resource_type": "tool",
+    "resource_id": "systems_admin_ssh",
+    "principal_type": "user",
+    "principal_id": "<OWUI_OIDC_APP_ID>",
+    "permission": "read",
+    "created_at": 1795303799
+  },
+  {
+    "id": "c78c20da-9089-4d0f-81b5-c0dc688baf72",
+    "resource_type": "knowledge",
+    "resource_id": "6ed4ec4e-749b-46c3-b84c-853fbcd88b6d",
+    "principal_type": "user",
+    "principal_id": "<OWUI_OIDC_APP_ID>",
+    "permission": "read",
+    "created_at": 1795321735
+  }
+]

@@ -1,0 +1,9 @@
+[
+  {"operation":"shift","spec":{"*":"raw.&"}},
+  {"operation":"shift","spec":{"raw":{"@":"raw","id":"event_id","timestamp":"time","agent":{"name":"actor"},
+    "rule":{"id":"rule_id","level":{"0|1|2|3":{"#1":"severity_id"},"4|5|6":{"#2":"severity_id"},"7|8|9":{"#3":"severity_id"},"10|11|12":{"#4":"severity_id"},"13|14|15":{"#5":"severity_id"}}},
+    "data":{"srcip":"src_ip","dstip":"dst_ip"}}}},
+  {"operation":"default","spec":{"source":"wazuh_alerts","stream":"alerts","class_uid":2004,"category_uid":2,"product":"Wazuh",
+    "src_ip":"","dst_ip":"","actor":"","rule_id":"","site":"example","severity_id":0}},
+  {"operation":"modify-overwrite-beta","spec":{"severity_id":"=toInteger","event_id":"=toString","rule_id":"=toString","src_ip":"=toString","dst_ip":"=toString","actor":"=toString"}}
+]

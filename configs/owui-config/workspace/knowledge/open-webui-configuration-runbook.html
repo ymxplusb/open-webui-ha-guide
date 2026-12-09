@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open WebUI operations runbook</title>
+<style>
+:root{color-scheme:light;--paper:#f4f7fb;--card:#fff;--ink:#172b40;--muted:#506378;--line:#d9e3ee;--accent:#145b69;--mono:#e5eef9}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+header{background:#102a43;color:#f5f9ff;padding:3.5rem max(1.25rem,calc((100% - 1120px)/2));border-bottom:5px solid #22968b}
+header p{max-width:46rem;color:#c5d9ea;margin:0}h1{font-size:clamp(2rem,6vw,3.5rem);line-height:1.1;margin:.4rem 0 1rem}
+.label{font-weight:650;text-transform:uppercase;letter-spacing:.08em;font-size:.8rem}.layout{display:grid;grid-template-columns:minmax(12rem,16rem) minmax(0,1fr);gap:2rem;max-width:1160px;margin:auto;padding:2rem 1.25rem 3rem}
+nav{align-self:start;position:sticky;top:1.5rem;border:1px solid var(--line);background:#fff;padding:1.05rem;border-radius:12px}nav a{display:block;padding:.3rem 0}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(1.1rem,4vw,2rem);margin-bottom:1.1rem;scroll-margin-top:1rem}
+h2,h3{line-height:1.25}h2{margin-top:0}h3{margin-top:1.8rem}p,ul,ol{margin:.65rem 0 1rem}a{color:var(--accent);text-underline-offset:.18em}
+code{font-family:Consolas,monospace;color:#173a58;background:#edf4fa;padding:.12em .28em;border-radius:4px;overflow-wrap:anywhere}
+pre{color:var(--mono);background:#10253a;padding:1rem;border-radius:8px;overflow:auto;font-size:.875rem;tab-size:4}
+pre code{background:none;color:inherit;padding:0;overflow-wrap:normal}
+.table{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;vertical-align:top;padding:.6rem;border-bottom:1px solid var(--line)}th{background:#edf5f8}td{overflow-wrap:anywhere}
+.note{border-left:4px solid #22968b;padding:.75rem 1rem;background:#ecf7f6}details{border:1px solid var(--line);padding:.6rem .8rem;border-radius:8px;margin:.55rem 0}summary{font-weight:650;cursor:pointer}
+@media(max-width:780px){.layout{display:block}nav{position:static;margin-bottom:1rem}nav a{display:inline-block;margin-right:1rem}}
+@media print{body,section,nav{background:white}header{color:black;background:white;padding:1rem}header p{color:#223}nav{position:static}pre{white-space:pre-wrap;background:#eee;color:#121212}section{border:0}}
+</style></head>
+<body>
+<header><p class="label">Internal operations · November 2026</p><h1>Open WebUI operations runbook</h1>
+<p>Rebuild the workspace tools, MCP connections, SSH and Docker workspaces, web search, and sub-agents from the standalone deployment on <code>ollama1</code>. Includes the v0.13.4 upgrade and verification steps.</p></header>
+<div class="layout"><nav aria-label="Runbook sections"><strong>On this page</strong><a href="#overview">Deployment</a><a href="#systems">Systems Admin and workspace</a><a href="#workspaces">File uploads and workspace paths</a><a href="#coding">Coding Workspace</a><a href="#antigravity">Antigravity Workspace</a><a href="#features">Web search and sub-agents</a><a href="#jar">JAR inventory</a><a href="#mcp">MCP and OpenAPI</a><a href="#upgrade">Upgrade and rollback</a><a href="#verify">Verification</a><a href="#sources">References</a></nav><main>
+<section id="overview"><h2>Deployment</h2>
+<div class="table"><table><thead><tr><th scope="col">Component</th><th scope="col">Installed configuration</th></tr></thead><tbody><tr><td>Open WebUI</td><td>v0.13.4, systemd-managed Docker container on ollama1 (10.1.0.44), behind nginx</td></tr><tr><td>Application data</td><td>/var/lib/open-webui → /app/backend/data, SQLite in WAL mode</td></tr><tr><td>SSH workspace</td><td>/srv/openwebui-workspace on the VM, with incoming and outgoing directories</td></tr><tr><td>Custom workspace tools</td><td>Systems Admin (SSH), ID systems_admin_ssh. Graylog jar inventory, ID graylog_jars.</td></tr><tr><td>Open Terminal</td><td>Private Coding Workspace and Antigravity Workspace connections, each with persistent filesystem uploads.</td></tr><tr><td>Web search and delegation</td><td>Tavily search and built-in foreground/background sub-agents.</td></tr><tr><td>MCP and OpenAPI</td><td>16 enabled entries under Settings → Integrations, listed below.</td></tr></tbody></table></div>
+<p>The internal <a href="https://git.int.example.internal/labadmin/open-webui-installer">open-webui-installer</a> project is for the CORTEX split deployment. A separate non-CORTEX project did not turn up in the internal GitLab search. This runbook covers the existing systemd and Docker installation on <code>ollama1</code>.</p>
+<p>On another host, substitute the host name and IP, operator login, model, and integration endpoints. Keep the durable data mount, supply fresh SSH keys and service credentials, and resolve each server address from the new Open WebUI container.</p></section>
+<section id="systems"><h2>Systems Admin and workspace</h2>
+<p>Open WebUI calls a UNIX socket inside its existing data mount. The host broker uses key-authenticated SSH on <code>127.0.0.1:22270</code>. The diagnostic account is restricted to a fixed Python command. The transfer account uses SFTP inside a chroot. SCP uses that SFTP endpoint for staged uploads and downloads.</p>
+<div class="table"><table><thead><tr><th scope="col">Location</th><th scope="col">Use</th></tr></thead><tbody><tr><td>/srv/openwebui-workspace/incoming</td><td>Drop files here by SCP. The model can list them, read UTF-8 files up to 16 KiB by name, and stage files up to 16 MiB.</td></tr><tr><td>/srv/openwebui-workspace/outgoing</td><td>Retrieve files pulled by the tool. A pull refuses to overwrite an existing outgoing file.</td></tr><tr><td>/srv/openwebui-ops-remote/staging</td><td>Host path for the isolated store. The transfer account sees it as /staging.</td></tr><tr><td>/var/lib/open-webui/ops-socket/broker.sock</td><td>Root-only UNIX socket. The container sees it at /app/backend/data/ops-socket/broker.sock.</td></tr></tbody></table></div>
+<pre><code>scp .\config.yaml ollama1:/srv/openwebui-workspace/incoming/
+scp ollama1:/srv/openwebui-workspace/outgoing/config.yaml .</code></pre>
+<p>Files copied into <code>incoming</code> need group-read permission for the broker. The directory is setgid and restricted to the operator and service group. In chat, enable <strong>Systems Admin (SSH)</strong> under <strong>+ → Tools</strong>, then ask for an uptime check, the last 25 Ollama journal lines, or a specific filename in <code>incoming</code>.</p>
+<h3>Install on a second host</h3>
+<ol><li>Start with an Open WebUI deployment and a writable data bind mount, a Linux administrator, Python 3, OpenSSH client/server, and systemd. The supplied socket path expects the existing root-running container and the above bind mount.</li><li>Save the six host-side source blocks under their shown filenames. Replace the three accepted host identifiers in <code>broker.py</code> and the default host in the tool source. Keep the loopback SSH address for this same-host design. Adapt fixed services and directory roots to the new host.</li><li>Run the bootstrap on a new host. It creates only the dedicated SSH endpoint and broker services. The workstation-to-VM SCP example above uses the VM’s ordinary SSH service.</li><li>In <strong>Workspace → Tools</strong>, create ID <code>systems_admin_ssh</code> with the supplied tool source. Keep access private and grant the operator read/use access. Enable the tool per chat with native function calling.</li></ol>
+<details><summary>Bootstrap commands · run after saving the source files</summary><pre><code># On a fresh Ubuntu host, run in an administrative shell.
+# Save the six host-side files from the source blocks to the current directory first.
+set -euo pipefail
+OPERATOR=labadmin                        # replace with the operator's Linux login
+getent passwd "$OPERATOR" &gt;/dev/null
+for account in owui-ops-broker owui-ops-diag owui-ops-file; do
+    if getent passwd "$account" &gt;/dev/null; then
+        echo "Account already exists: $account" &gt;&amp;2; exit 1
+    fi
+done
+test -z "$(ss -H -ltn '( sport = :22270 )')"
+useradd -r -U -M -d /var/lib/openwebui-ops-broker -s /usr/sbin/nologin owui-ops-broker
+useradd -r -U -M -d / -s /bin/sh -G systemd-journal,owui-ops-broker owui-ops-diag
+useradd -r -U -M -d / -s /usr/sbin/nologin owui-ops-file
+install -d -m 0755 /opt/openwebui-ops /etc/ssh/openwebui-ops /srv/openwebui-ops-remote
+install -d -o owui-ops-file -g owui-ops-file -m 0700 /srv/openwebui-ops-remote/staging
+install -d -o owui-ops-broker -g owui-ops-broker -m 0700 /var/lib/openwebui-ops-broker
+install -d -o "$OPERATOR" -g owui-ops-broker -m 2750 /srv/openwebui-workspace /srv/openwebui-workspace/incoming
+install -d -o "$OPERATOR" -g owui-ops-broker -m 2770 /srv/openwebui-workspace/outgoing
+install -m 0644 broker.py diagnostics.py /opt/openwebui-ops/
+install -m 0644 sshd_config /etc/ssh/openwebui-ops/sshd_config
+install -m 0644 openwebui-ops-sshd.service openwebui-ops-broker.service openwebui-ops-broker.socket /etc/systemd/system/
+python3 -m py_compile /opt/openwebui-ops/broker.py /opt/openwebui-ops/diagnostics.py
+keys=/var/lib/openwebui-ops-broker
+for key in diagnostic transfer; do
+    runuser -u owui-ops-broker -- ssh-keygen -q -t ed25519 -N '' -f "$keys/$key" -C "openwebui-ops-$key"
+done
+awk '{print "[127.0.0.1]:22270 " $1 " " $2}' /etc/ssh/ssh_host_ed25519_key.pub &gt; "$keys/known_hosts"
+printf 'restrict %s\n' "$(cat "$keys/diagnostic.pub")" &gt; /etc/ssh/openwebui-ops/owui-ops-diag
+printf 'restrict %s\n' "$(cat "$keys/transfer.pub")" &gt; /etc/ssh/openwebui-ops/owui-ops-file
+chmod 0644 "$keys/known_hosts" /etc/ssh/openwebui-ops/owui-ops-{diag,file}
+/usr/sbin/sshd -t -f /etc/ssh/openwebui-ops/sshd_config
+systemctl daemon-reload
+systemctl enable --now openwebui-ops-sshd.service openwebui-ops-broker.socket
+systemctl is-active openwebui-ops-sshd.service openwebui-ops-broker.socket</code></pre></details>
+<details><summary>diagnostics.py</summary><pre><code>import base64
+import itertools
+import json
+import os
+from pathlib import Path
+import subprocess
+
+ROOTS = (Path("/srv/openwebui-workspace"), Path("/var/log"))
+SERVICES = {"ollama", "open-webui", "jadx-headless-mcp", "ghidra-headless-mcp", "nginx", "ssh"}
+DIAGNOSTICS = {
+    "uptime": ["/usr/bin/uptime"],
+    "disk": ["/usr/bin/df", "-h", "/", "/srv/openwebui-workspace"],
+    "memory": ["/usr/bin/free", "-h"],
+    "processes": ["/usr/bin/ps", "-eo", "pid,user,comm,%cpu,%mem", "--sort=-%cpu"],
+}
+
+def output(command):
+    result = subprocess.run(command, capture_output=True, timeout=10)
+    return {"exit_code": result.returncode, "output": (result.stdout + result.stderr).decode(errors="replace")[:12000]}
+
+def run(req):
+    action = req["action"]
+    if action == "list":
+        path = Path(req["path"]).resolve(strict=True)
+        if not any(path.is_relative_to(root) for root in ROOTS):
+            raise ValueError("Directory must be under /srv/openwebui-workspace or /var/log")
+        with os.scandir(path) as entries:
+            return {"path": str(path), "entries": [
+                {"name": e.name, "directory": e.is_dir(follow_symlinks=False), "symlink": e.is_symlink()}
+                for e in itertools.islice(entries, 100)
+            ]}
+    if action == "diagnostic" and req["check"] in DIAGNOSTICS:
+        return output(DIAGNOSTICS[req["check"]])
+    if action in {"status", "logs"} and req["service"] in SERVICES:
+        unit = req["service"] + ".service"
+        if action == "status":
+            return output(["/usr/bin/systemctl", "show", "--property=ActiveState,SubState,MainPID,ExecMainStatus", unit])
+        lines = min(max(int(req["lines"]), 1), 100)
+        return output(["/usr/bin/journalctl", "--no-pager", "--since=-24h", "-o", "short-iso", "-u", unit, "-n", str(lines)])
+    raise ValueError("Unsupported diagnostic or service")
+
+try:
+    raw = os.environ.get("SSH_ORIGINAL_COMMAND", "")
+    if len(raw) &gt; 4096:
+        raise ValueError("Request too long")
+    reply = run(json.loads(base64.b64decode(raw, altchars=b"-_", validate=True)))
+except (KeyError, OSError, ValueError, subprocess.TimeoutExpired) as error:
+    reply = {"error": str(error)}
+print(json.dumps(reply))</code></pre></details><details><summary>broker.py</summary><pre><code>import base64
+import json
+import os
+from pathlib import Path
+import re
+import socket
+import socketserver
+import stat
+import subprocess
+import tempfile
+
+WORK = Path("/srv/openwebui-workspace")
+KEYS = Path("/var/lib/openwebui-ops-broker")
+SOCKET = "/var/lib/open-webui/ops-socket/broker.sock"
+MAX_SIZE = 16 * 1024 * 1024
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+COMMON = ["-oBatchMode=yes", "-oIdentitiesOnly=yes", "-oStrictHostKeyChecking=yes",
+          "-oUserKnownHostsFile=" + str(KEYS / "known_hosts"), "-oHostKeyAlgorithms=ssh-ed25519",
+          "-oConnectTimeout=5", "-oGlobalKnownHostsFile=/dev/null", "-oClearAllForwardings=yes"]
+
+def run(argv):
+    result = subprocess.run(argv, capture_output=True, timeout=40, text=True)
+    if result.returncode:
+        raise ValueError((result.stderr.strip() or result.stdout.strip() or "SSH operation failed")[:700])
+    return result.stdout
+
+def copy(source, destination):
+    return run(["/usr/bin/prlimit", "--fsize=" + str(MAX_SIZE), "--", "/usr/bin/scp",
+                "-P", "22270", *COMMON, "-i", str(KEYS / "transfer"), str(source), str(destination)])
+
+def read_text(name):
+    if not isinstance(name, str) or not NAME.fullmatch(name):
+        raise ValueError("Use a single workspace filename")
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    try:
+        with os.fdopen(os.open(WORK / "incoming" / name, flags), "rb") as file:
+            if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+                raise ValueError("Expected a regular file")
+            data = file.read(16385)
+        if len(data) &gt; 16384:
+            raise ValueError("Text preview is limited to files of 16 KiB")
+        text = data.decode("utf-8")
+        if "\x00" in text:
+            raise ValueError("Expected a UTF-8 text file")
+        return {"filename": name, "text": text}
+    except UnicodeDecodeError as error:
+        raise ValueError("Expected a UTF-8 text file") from error
+
+def transfer(action, name):
+    if not isinstance(name, str) or not NAME.fullmatch(name):
+        raise ValueError("Use a single filename of up to 128 letters, numbers, dots, underscores, or hyphens")
+    remote = "owui-ops-file@127.0.0.1:/staging/" + name
+    if action == "push":
+        with tempfile.TemporaryDirectory(dir=KEYS) as tmp:
+            upload = Path(tmp) / name
+            flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+            with os.fdopen(os.open(WORK / "incoming" / name, flags), "rb") as source:
+                attrs = os.fstat(source.fileno())
+                if not stat.S_ISREG(attrs.st_mode) or attrs.st_size &gt; MAX_SIZE:
+                    raise ValueError("Expected a regular file of at most 16 MiB")
+                with upload.open("wb") as dest:
+                    data = source.read(MAX_SIZE + 1)
+                    if len(data) &gt; MAX_SIZE:
+                        raise ValueError("File exceeded 16 MiB")
+                    dest.write(data)
+            copy(upload, remote)
+        return {"uploaded": name, "remote_path": "/staging/" + name}
+    dest = WORK / "outgoing" / name
+    if dest.exists() or dest.is_symlink():
+        raise ValueError("A file with that name already exists in outgoing")
+    fd, temporary = tempfile.mkstemp(prefix=".download-", dir=dest.parent)
+    os.close(fd)
+    try:
+        copy(remote, temporary)
+        os.chmod(temporary, 0o644)
+        os.link(temporary, dest)
+    finally:
+        os.unlink(temporary)
+    return {"downloaded": name, "workspace_path": str(dest)}
+
+def dispatch(req):
+    if req.get("host") not in {"ollama1", "ollama-1", "10.1.0.44"}:
+        raise ValueError("This tool is configured for ollama1 (10.1.0.44)")
+    action = req["action"]
+    if action == "read_text":
+        return read_text(req["filename"])
+    if action in {"push", "pull"}:
+        return transfer(action, req["filename"])
+    if action not in {"list", "status", "logs", "diagnostic"}:
+        raise ValueError("Unsupported action")
+    payload = base64.urlsafe_b64encode(json.dumps(req).encode()).decode()
+    return json.loads(run(["/usr/bin/ssh", "-F", "/dev/null", "-p", "22270", *COMMON,
+                           "-i", str(KEYS / "diagnostic"), "owui-ops-diag@127.0.0.1", payload]))
+
+class Handler(socketserver.StreamRequestHandler):
+    def handle(self):
+        self.connection.settimeout(5)
+        try:
+            line = self.rfile.readline(4097)
+            if len(line) &gt; 4096:
+                raise ValueError("Request too long")
+            reply = dispatch(json.loads(line))
+        except (KeyError, TypeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
+            reply = {"error": str(error)}
+        self.wfile.write((json.dumps(reply) + "\n").encode())
+
+server = socketserver.UnixStreamServer(SOCKET, Handler, bind_and_activate=False)
+server.socket.close()
+server.socket = socket.socket(fileno=3)
+server.serve_forever()</code></pre></details><details><summary>openwebui-ops-sshd.service</summary><pre><code>[Unit]
+Description=Open WebUI local SSH and file transfer endpoint
+After=network.target
+
+[Service]
+ExecStart=/usr/sbin/sshd -D -e -f /etc/ssh/openwebui-ops/sshd_config
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target</code></pre></details><details><summary>openwebui-ops-broker.socket</summary><pre><code>[Unit]
+Description=Private socket for Open WebUI Systems Admin
+
+[Socket]
+ListenStream=/var/lib/open-webui/ops-socket/broker.sock
+SocketMode=0600
+DirectoryMode=0700
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target</code></pre></details><details><summary>openwebui-ops-broker.service</summary><pre><code>[Unit]
+Description=Open WebUI Systems Admin broker
+Requires=openwebui-ops-sshd.service
+After=openwebui-ops-sshd.service
+
+[Service]
+User=owui-ops-broker
+Group=owui-ops-broker
+ExecStart=/usr/bin/python3 /opt/openwebui-ops/broker.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadWritePaths=/var/lib/openwebui-ops-broker /srv/openwebui-workspace/outgoing</code></pre></details><details><summary>sshd_config</summary><pre><code>Port 22270
+ListenAddress 127.0.0.1
+AddressFamily inet
+PidFile /run/openwebui-ops-sshd.pid
+HostKey /etc/ssh/ssh_host_ed25519_key
+AuthorizedKeysFile /etc/ssh/openwebui-ops/%u
+AllowUsers owui-ops-diag owui-ops-file
+AuthenticationMethods publickey
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+PermitUserEnvironment no
+PermitTTY no
+DisableForwarding yes
+UsePAM yes
+Subsystem sftp internal-sftp
+Match User owui-ops-diag
+    ForceCommand /usr/bin/python3 /opt/openwebui-ops/diagnostics.py
+Match User owui-ops-file
+    ChrootDirectory /srv/openwebui-ops-remote
+    ForceCommand internal-sftp -d /staging</code></pre></details><details><summary>Open WebUI workspace tool source · systems_admin_ssh</summary><pre><code>"""title: Systems Admin
+description: SSH diagnostics and staged file transfer for ollama1.
+"""
+import json
+import socket
+
+SOCKET = "/app/backend/data/ops-socket/broker.sock"
+
+def request(action, host, **args):
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(50)
+            client.connect(SOCKET)
+            client.sendall((json.dumps({"action": action, "host": host, **args}) + "\n").encode())
+            with client.makefile("rb") as response:
+                return json.loads(response.readline(131072))
+    except (OSError, ValueError) as error:
+        return {"error": str(error)}
+
+class Tools:
+    def ssh_list_directory(self, path: str = "/srv/openwebui-workspace/incoming", host: str = "ollama1") -&gt; dict:
+        """List up to 100 entries in a directory under /srv/openwebui-workspace or /var/log on ollama1."""
+        return request("list", host, path=path)
+
+    def ssh_run_diagnostic(self, check: str, host: str = "ollama1") -&gt; dict:
+        """Run an approved diagnostic: uptime, disk, memory, or processes."""
+        return request("diagnostic", host, check=check)
+
+    def ssh_service_status(self, service: str, host: str = "ollama1") -&gt; dict:
+        """Check service status. Allowed services: ollama, open-webui, jadx-headless-mcp, ghidra-headless-mcp, nginx, ssh."""
+        return request("status", host, service=service)
+
+    def ssh_read_logs(self, service: str, lines: int = 25, host: str = "ollama1") -&gt; dict:
+        """Read up to 100 recent journal lines for an allowed service from the last 24 hours."""
+        return request("logs", host, service=service, lines=lines)
+
+    def workspace_read_text(self, filename: str, host: str = "ollama1") -&gt; dict:
+        """Read a UTF-8 text file from /srv/openwebui-workspace/incoming by filename, up to 16 KiB."""
+        return request("read_text", host, filename=filename)
+
+    def scp_upload_from_workspace(self, filename: str, host: str = "ollama1") -&gt; dict:
+        """Copy a named file from workspace incoming to the host's isolated staging directory. Maximum 16 MiB."""
+        return request("push", host, filename=filename)
+
+    def scp_download_to_workspace(self, filename: str, host: str = "ollama1") -&gt; dict:
+        """Copy a named staged file from the host to workspace outgoing. Existing outgoing files are preserved. Maximum 16 MiB."""
+        return request("pull", host, filename=filename)</code></pre></details>
+<p class="note">The configuration handles one approved host. Adding another host requires its own credential and host-key trust plus an explicit change to host routing and diagnostics scope.</p>
+</section>
+<section id="workspaces"><h2>Choose a workspace and upload files</h2>
+<div class="table"><table><thead><tr><th scope="col">Workspace</th><th scope="col">Where files live</th><th scope="col">How to open or upload</th></tr></thead><tbody><tr><td>Coding Workspace</td><td>/home/coder/workspace in openwebui-coding-terminal. Volume openwebui-coding-workspace.</td><td>Select Coding Workspace from the cloud menu. Drag a file into the composer and send it, or use Tabs → Files → Upload.</td></tr><tr><td>Antigravity Workspace</td><td>/home/coder/workspace in openwebui-antigravity. Separate volume openwebui-antigravity-workspace.</td><td>Select Antigravity Workspace from the cloud menu, then use its Files tab. Its file tree is independent of Coding Workspace.</td></tr><tr><td>Systems Admin (SSH)</td><td>/srv/openwebui-workspace/incoming and outgoing on ollama1.</td><td>Use SCP to ollama1. Use workspace_read_text for UTF-8 files in incoming and the staging tools for transfers.</td></tr></tbody></table></div>
+<ol><li>Open a saved chat and select its terminal from the <strong>cloud icon</strong> beside the composer.</li><li>Open <strong>Tabs → Files</strong> to verify the upload. For a shell, choose <strong>Tabs → + → New Terminal</strong>.</li><li>For files in a terminal workspace, ask for <code>read_file</code> using the path in the Files panel. The <code>workspace_read_text</code> operation belongs to Systems Admin and reads the host-side <code>incoming</code> folder.</li></ol>
+<details><summary>Administrator copy example for Coding Workspace</summary><pre><code>printf 'Hello from ollama1\n' &gt; /tmp/coding-workspace-example.txt
+sudo docker exec -i openwebui-coding-terminal sh -c \
+  'set -C; cat &gt; /home/coder/workspace/coding-workspace-example.txt' \
+  &lt; /tmp/coding-workspace-example.txt</code></pre></details>
+<p>Run the example on <code>ollama1</code>. It writes as the container user and fails if the example file already exists. To work offline with a repository, upload a Git bundle and clone the bundle inside Coding Workspace.</p></section>
+<section id="coding"><h2>Coding Workspace</h2>
+<p>The private connection <code>ollama1-coding</code> runs Open Terminal v0.17.21 with Git, Python 3.12, pytest, Ruff, Java 17, and Maven. The non-root Docker container has a read-only root filesystem and a persistent home volume. A systemd relay exposes its Unix socket to Open WebUI through host loopback. The container runs with <code>--network=none</code>, so upload repositories and any required dependencies.</p>
+<p>After starting the service, go to <strong>Admin Settings → Integrations → Open Terminal</strong> and add <strong>Coding Workspace</strong> at <code>http://127.0.0.1:8128</code>. Set auth to Bearer, enter the dedicated key from <code>/etc/openwebui-coding-terminal/api-key</code>, choose <strong>Filesystem</strong> for Chat Uploads, and grant the intended user access. Use Verify before saving.</p>
+<details><summary>Coding build and setup commands</summary><pre><code># Run on the VM as an administrator after saving the Coding Dockerfile and start.sh.
+# Save the Coding service and relay .service/.socket under /etc/systemd/system/.
+set -euo pipefail
+cd /opt/openwebui-coding-terminal
+base='python@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df'
+docker pull "$base"
+docker build --build-arg "BASE_IMAGE=$base" -t openwebui-coding-terminal:0.17.21 .
+
+# On a new deployment only. Preserve the API key on upgrades.
+test ! -e /etc/openwebui-coding-terminal/api-key
+install -d -m 0750 -o root -g 10001 /etc/openwebui-coding-terminal
+(umask 077; openssl rand -hex 32 &gt; /etc/openwebui-coding-terminal/api-key)
+chown root:10001 /etc/openwebui-coding-terminal/api-key
+chmod 0440 /etc/openwebui-coding-terminal/api-key
+docker volume create openwebui-coding-workspace
+systemctl daemon-reload
+systemctl enable --now openwebui-coding-terminal.service openwebui-coding-terminal-proxy.socket
+curl -fsS http://127.0.0.1:8128/api/config</code></pre></details>
+<details><summary>Coding Dockerfile · /opt/openwebui-coding-terminal/Dockerfile</summary><pre><code>ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+RUN apt-get update \
+ &amp;&amp; apt-get install -y --no-install-recommends bash ca-certificates git maven openjdk-17-jdk-headless socat tini \
+ &amp;&amp; rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir 'open-terminal==0.17.21' pytest ruff \
+ &amp;&amp; groupadd -g 10001 coder \
+ &amp;&amp; useradd -m -u 10001 -g 10001 -s /bin/bash coder \
+ &amp;&amp; install -d -o coder -g coder -m 0750 /home/coder/workspace
+COPY start.sh /usr/local/bin/start-coding-terminal
+ENV HOME=/home/coder PYTHONUNBUFFERED=1
+USER 10001:10001
+WORKDIR /home/coder/workspace
+ENTRYPOINT ["/usr/bin/tini","-g","--","/bin/bash","/usr/local/bin/start-coding-terminal"]</code></pre></details>
+<details><summary>Coding start.sh · /opt/openwebui-coding-terminal/start.sh</summary><pre><code>#!/bin/bash
+set -euo pipefail
+socat UNIX-LISTEN:/run/terminal-bridge/terminal.sock,fork,mode=0660 TCP:127.0.0.1:8000 &amp;
+exec open-terminal run --host 127.0.0.1 --port 8000 --cwd /home/coder/workspace --isolated</code></pre></details>
+<details><summary>Coding service · /etc/systemd/system/openwebui-coding-terminal.service</summary><pre><code>[Unit]
+Description=Open WebUI private coding terminal
+Requires=docker.service
+After=docker.service
+
+[Service]
+ExecStartPre=/usr/bin/install -d -m 0770 -o root -g 10001 /run/owui-coding-terminal
+ExecStartPre=-/usr/bin/docker rm -f openwebui-coding-terminal
+ExecStartPre=/usr/bin/rm -f /run/owui-coding-terminal/terminal.sock
+ExecStart=/usr/bin/docker run --name openwebui-coding-terminal \
+  --network=none --cap-drop=ALL --security-opt=no-new-privileges --read-only \
+  --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=512m --memory=3g --cpus=2 --pids-limit=256 \
+  --mount type=volume,src=openwebui-coding-workspace,dst=/home/coder \
+  --mount type=bind,src=/run/owui-coding-terminal,dst=/run/terminal-bridge \
+  --mount type=bind,src=/etc/openwebui-coding-terminal/api-key,dst=/run/terminal-api-key,readonly \
+  -e OPEN_TERMINAL_API_KEY_FILE=/run/terminal-api-key \
+  -e OPEN_TERMINAL_CORS_ALLOWED_ORIGINS=https://chat.int.example.internal \
+  -e OPEN_TERMINAL_ENABLE_BROWSER=false -e OPEN_TERMINAL_ENABLE_DESKTOP=false \
+  -e OPEN_TERMINAL_ENABLE_NOTEBOOKS=false -e OPEN_TERMINAL_MAX_SESSIONS=4 \
+  -e OPEN_TERMINAL_EXECUTE_TIMEOUT=30 \
+  -e OPEN_TERMINAL_FILE_BROWSER_ROOT=/home/coder/workspace \
+  openwebui-coding-terminal:0.17.21
+ExecStop=/usr/bin/docker stop -t 10 openwebui-coding-terminal
+Restart=on-failure
+RestartSec=4
+
+[Install]
+WantedBy=multi-user.target</code></pre></details>
+<details><summary>Coding relay socket · /etc/systemd/system/openwebui-coding-terminal-proxy.socket</summary><pre><code>[Unit]
+Description=Open WebUI coding terminal loopback connection
+
+[Socket]
+ListenStream=127.0.0.1:8128
+
+[Install]
+WantedBy=sockets.target</code></pre></details>
+<details><summary>Coding relay service · /etc/systemd/system/openwebui-coding-terminal-proxy.service</summary><pre><code>[Unit]
+Description=Relay Open WebUI to the isolated coding terminal
+Requires=openwebui-coding-terminal.service
+After=openwebui-coding-terminal.service
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=60s /run/owui-coding-terminal/terminal.sock
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_UNIX</code></pre></details>
+<p><strong>Verified:</strong> filesystem upload, Git, pytest, Ruff, Java compilation and execution, Maven availability, and a native Nemotron tool call with actual terminal output.</p></section>
+<section id="antigravity"><h2>Google Antigravity Workspace</h2>
+<p>The private connection <code>ollama1-antigravity</code> uses the coding image as its base and adds Google Antigravity CLI <code>1.5.14</code>, D-Bus, and a persistent Linux keyring. Its own Unix-socket proxy allows TLS connections to selected Google hosts, including the CLI’s default <code>daily-cloudcode-pa.googleapis.com</code> endpoint. Other outbound destinations are blocked by that proxy. The two terminal workspaces use separate volumes.</p>
+<p>In <strong>Admin Settings → Integrations → Open Terminal</strong>, add <strong>Antigravity Workspace</strong> at <code>http://127.0.0.1:8129</code> with the Bearer key from <code>/etc/openwebui-antigravity/api-key</code>, <strong>Filesystem</strong> uploads, and private access for the operator.</p>
+<p>In a saved chat select Antigravity Workspace, open <strong>Tabs → + → New Terminal</strong>, and run:</p>
+<pre><code>antigravity-signin acp --login</code></pre>
+<p>Open the Google URL it prints, sign in with the Google AI Ultra account, and paste the authorization code into the terminal prompt. Then reopen the model picker and choose an <code>antigravity/…</code> entry. Account-level authorization is performed by the operator. The verified setup reached the Google authorization prompt and tested the keyring and proxy with a synthetic check.</p>
+<details><summary>Antigravity build, checksum verification and startup commands</summary><pre><code># Save the Antigravity Dockerfile, start script, sign-in wrapper and proxy in /opt/openwebui-antigravity.
+# Save the five Antigravity .service/.socket files under /etc/systemd/system/.
+# Set the intended Open WebUI origin in each terminal's service and confirm the relay ports are available.
+set -euo pipefail
+cd /opt/openwebui-antigravity
+manifest='https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json'
+curl -fsSL --proto '=https' --max-time 20 "$manifest" -o release.json
+version=$(jq -er '.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' release.json)
+url=$(jq -er '.url | select(startswith("https://"))' release.json)
+sha=$(jq -er '.sha512 | select(test("^[a-fA-F0-9]{128}$"))' release.json)
+curl -fsSL --proto '=https' --proto-redir '=https' --max-time 150 "$url" -o agy.download
+printf '%s  agy.download\n' "$sha" | sha512sum -c
+case "$url" in
+    *.tar.gz*) tar -xOzf agy.download antigravity &gt; agy ;;
+    *) cp agy.download agy ;;
+esac
+chmod 0755 agy
+printf 'agy.download\nrelease.json\n' &gt; .dockerignore
+docker build -t "openwebui-antigravity:$version" .
+docker tag "openwebui-antigravity:$version" openwebui-antigravity:installed
+docker run --rm --network none --entrypoint /usr/local/bin/agy openwebui-antigravity:installed --version
+
+# On a new deployment only. Keep the keyring passphrase with the same volume on upgrades.
+if ! getent group 10001 &gt;/dev/null; then groupadd --gid 10001 owui-container-runtime; fi
+test "$(getent group 10001 | cut -d: -f1)" = owui-container-runtime
+test ! -e /etc/openwebui-antigravity/api-key
+test ! -e /etc/openwebui-antigravity/keyring-passphrase
+install -d -m 0750 -o root -g 10001 /etc/openwebui-antigravity
+for name in api-key keyring-passphrase; do
+    (umask 077; openssl rand -hex 32 &gt; "/etc/openwebui-antigravity/$name")
+    chown root:10001 "/etc/openwebui-antigravity/$name"
+    chmod 0440 "/etc/openwebui-antigravity/$name"
+done
+docker volume create openwebui-antigravity-workspace
+systemctl daemon-reload
+systemctl enable --now openwebui-antigravity-egress.socket openwebui-antigravity.service openwebui-antigravity-proxy.socket
+curl -fsS http://127.0.0.1:8129/api/config</code></pre></details>
+<details><summary>Antigravity Dockerfile · /opt/openwebui-antigravity/Dockerfile</summary><pre><code>FROM openwebui-coding-terminal:0.17.21
+USER root
+RUN apt-get update \
+ &amp;&amp; apt-get install -y --no-install-recommends dbus dbus-x11 gnome-keyring libsecret-tools bubblewrap curl \
+ &amp;&amp; rm -rf /var/lib/apt/lists/*
+COPY agy /usr/local/bin/agy
+COPY start-antigravity.sh /usr/local/bin/start-antigravity
+COPY antigravity-signin /usr/local/bin/antigravity-signin
+RUN chmod 0755 /usr/local/bin/agy /usr/local/bin/antigravity-signin
+USER 10001:10001
+ENV AGY_CLI_DISABLE_AUTO_UPDATE=true
+ENTRYPOINT ["/usr/bin/tini","-g","--","/usr/bin/dbus-run-session","--","/bin/bash","/usr/local/bin/start-antigravity"]</code></pre></details>
+<details><summary>Antigravity start-antigravity.sh · /opt/openwebui-antigravity/start-antigravity.sh</summary><pre><code>#!/bin/bash
+set -euo pipefail
+export XDG_RUNTIME_DIR=/tmp/antigravity-runtime
+install -d -m 0700 "$XDG_RUNTIME_DIR"
+gnome-keyring-daemon --unlock --components=secrets &lt; /run/keyring-passphrase &gt;/dev/null
+socat TCP-LISTEN:3128,bind=127.0.0.1,fork,reuseaddr UNIX-CONNECT:/run/antigravity-outbound/proxy.sock &amp;
+export HTTPS_PROXY=http://127.0.0.1:3128 HTTP_PROXY=http://127.0.0.1:3128
+export https_proxy="$HTTPS_PROXY" http_proxy="$HTTP_PROXY"
+export NO_PROXY=localhost,127.0.0.1,::1 no_proxy=localhost,127.0.0.1,::1
+exec /bin/bash /usr/local/bin/start-coding-terminal</code></pre></details>
+<details><summary>Antigravity antigravity-signin · /opt/openwebui-antigravity/antigravity-signin</summary><pre><code>#!/bin/sh
+# Select Google's official SSH authorization-code flow in the remote terminal.
+export SSH_CONNECTION='127.0.0.1 30000 127.0.0.1 22'
+exec /usr/local/bin/agy "$@"</code></pre></details>
+<details><summary>Antigravity Google proxy · /opt/openwebui-antigravity/google-proxy.py</summary><pre><code>import ipaddress
+import re
+import select
+import socket
+import socketserver
+import threading
+
+GOOGLE_HOSTS = {
+    "accounts.google.com", "oauth2.googleapis.com", "openidconnect.googleapis.com",
+    "antigravity.google", "www.antigravity.google", "antigravity.googleapis.com",
+    "cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com",
+    "businessaicode.googleapis.com",
+    "aiplatform.googleapis.com", "generativelanguage.googleapis.com",
+    "www.googleapis.com", "www.gstatic.com",
+}
+TARGET = re.compile(rb"CONNECT ([a-zA-Z0-9.-]+):443 HTTP/1\.[01]")
+AVAILABLE = threading.BoundedSemaphore(24)
+
+def dial(host):
+    for family, kind, protocol, _, address in socket.getaddrinfo(
+        host, 443, type=socket.SOCK_STREAM
+    ):
+        ip = ipaddress.ip_address(address[0])
+        if not ip.is_global or ip.is_multicast:
+            continue
+        upstream = socket.socket(family, kind, protocol)
+        upstream.settimeout(8)
+        try:
+            upstream.connect(address)
+            return upstream
+        except OSError:
+            upstream.close()
+    raise OSError("Unable to connect to the Google endpoint")
+
+class ConnectProxy(socketserver.BaseRequestHandler):
+    def reply(self, status):
+        self.request.sendall(b"HTTP/1.1 " + status + b"\r\n\r\n")
+
+    def handle(self):
+        if not AVAILABLE.acquire(blocking=False):
+            self.reply(b"503 Service Unavailable")
+            return
+        try:
+            self.tunnel()
+        except (OSError, ValueError):
+            pass
+        finally:
+            AVAILABLE.release()
+
+    def tunnel(self):
+        client = self.request
+        client.settimeout(10)
+        data = bytearray()
+        while b"\r\n\r\n" not in data and len(data) &lt; 8192:
+            packet = client.recv(8192 - len(data))
+            if not packet:
+                return
+            data.extend(packet)
+        headers, separator, remainder = bytes(data).partition(b"\r\n\r\n")
+        first_line = headers.partition(b"\r\n")[0]
+        match = TARGET.fullmatch(first_line)
+        if not separator or not match:
+            self.reply(b"400 Bad Request")
+            return
+        host = match[1].decode("ascii").lower().rstrip(".")
+        if host not in GOOGLE_HOSTS:
+            print("Denied CONNECT to", host, flush=True)
+            self.reply(b"403 Forbidden")
+            return
+        try:
+            upstream = dial(host)
+        except OSError:
+            self.reply(b"502 Bad Gateway")
+            return
+        with upstream:
+            self.reply(b"200 Connection Established")
+            if remainder:
+                upstream.sendall(remainder)
+            peers = {client: upstream, upstream: client}
+            while True:
+                pending, _, _ = select.select(list(peers), [], [], 180)
+                if not pending:
+                    return
+                for source in pending:
+                    chunk = source.recv(65536)
+                    if not chunk:
+                        return
+                    peers[source].sendall(chunk)
+
+server = socketserver.ThreadingUnixStreamServer(
+    "", ConnectProxy, bind_and_activate=False
+)
+server.daemon_threads = True
+server.socket.close()
+server.socket = socket.socket(fileno=3)
+server.serve_forever()</code></pre></details>
+<details><summary>Antigravity service · /etc/systemd/system/openwebui-antigravity.service</summary><pre><code>[Unit]
+Description=Open WebUI private Google Antigravity workspace
+Requires=docker.service openwebui-antigravity-egress.socket
+After=docker.service openwebui-antigravity-egress.socket
+
+[Service]
+ExecStartPre=/usr/bin/install -d -m 0770 -o root -g 10001 /run/owui-antigravity-terminal
+ExecStartPre=-/usr/bin/docker rm -f openwebui-antigravity
+ExecStartPre=/usr/bin/rm -f /run/owui-antigravity-terminal/terminal.sock
+ExecStart=/usr/bin/docker run --name openwebui-antigravity \
+  --network=none --cap-drop=ALL --security-opt=no-new-privileges --read-only \
+  --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=512m --memory=3g --cpus=2 --pids-limit=256 \
+  --mount type=volume,src=openwebui-antigravity-workspace,dst=/home/coder \
+  --mount type=bind,src=/run/owui-antigravity-terminal,dst=/run/terminal-bridge \
+  --mount type=bind,src=/run/owui-antigravity-egress,dst=/run/antigravity-outbound,readonly \
+  --mount type=bind,src=/etc/openwebui-antigravity/api-key,dst=/run/terminal-api-key,readonly \
+  --mount type=bind,src=/etc/openwebui-antigravity/keyring-passphrase,dst=/run/keyring-passphrase,readonly \
+  -e OPEN_TERMINAL_API_KEY_FILE=/run/terminal-api-key \
+  -e OPEN_TERMINAL_CORS_ALLOWED_ORIGINS=https://chat.int.example.internal \
+  -e OPEN_TERMINAL_ENABLE_BROWSER=false -e OPEN_TERMINAL_ENABLE_DESKTOP=false \
+  -e OPEN_TERMINAL_ENABLE_NOTEBOOKS=false -e OPEN_TERMINAL_MAX_SESSIONS=3 \
+  -e OPEN_TERMINAL_EXECUTE_TIMEOUT=30 \
+  -e OPEN_TERMINAL_FILE_BROWSER_ROOT=/home/coder/workspace \
+  openwebui-antigravity:installed
+ExecStop=/usr/bin/docker stop -t 10 openwebui-antigravity
+Restart=on-failure
+RestartSec=4
+
+[Install]
+WantedBy=multi-user.target</code></pre></details>
+<details><summary>Antigravity relay socket · /etc/systemd/system/openwebui-antigravity-proxy.socket</summary><pre><code>[Unit]
+Description=Open WebUI Antigravity loopback connection
+
+[Socket]
+ListenStream=127.0.0.1:8129
+
+[Install]
+WantedBy=sockets.target</code></pre></details>
+<details><summary>Antigravity relay service · /etc/systemd/system/openwebui-antigravity-proxy.service</summary><pre><code>[Unit]
+Description=Relay Open WebUI to the private Antigravity terminal
+Requires=openwebui-antigravity.service
+After=openwebui-antigravity.service
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=60s /run/owui-antigravity-terminal/terminal.sock
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_UNIX</code></pre></details>
+<details><summary>Antigravity egress socket · /etc/systemd/system/openwebui-antigravity-egress.socket</summary><pre><code>[Unit]
+Description=Private Google egress socket for Open WebUI Antigravity
+
+[Socket]
+ListenStream=/run/owui-antigravity-egress/proxy.sock
+SocketMode=0660
+SocketUser=root
+SocketGroup=owui-container-runtime
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target</code></pre></details>
+<details><summary>Antigravity egress service · /etc/systemd/system/openwebui-antigravity-egress.service</summary><pre><code>[Unit]
+Description=Restricted Google HTTPS proxy for Open WebUI Antigravity
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/openwebui-antigravity/google-proxy.py
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=128M
+TasksMax=48</code></pre></details>
+</section>
+<section id="features"><h2>Web search and Nemotron sub-agents</h2>
+<h3>Web search</h3><p>In <strong>Admin Settings → Web Search</strong> enable search, select <strong>Tavily</strong>, and enter a Tavily API key. The verified configuration has <strong>3 results</strong>, <strong>5 concurrent requests</strong>, and page loading and retrieval enabled. Use the chat’s Web Search toggle and Native function calling. Ask for a current public fact and verify that the chat shows a <code>search_web</code> result and source links.</p>
+<h3>Sub-agents</h3><p><strong>Admin Settings → Sub-agents</strong> has foreground and background delegation enabled. Current limits are 20 foreground, 20 background, 30 iterations, and 30,000 output characters. In a saved chat, select a Native-mode Nemotron and a terminal. For non-admin users, grant Sub-agents under Features. In the model’s Builtin Tools, enable Sub-agents if the model overrides the defaults.</p>
+<pre><code>Use delegate_task twice in parallel. Have one foreground worker inspect the failing code path and one inspect tests. Both report findings without edits. Wait for both results, apply the fix in the parent chat, run the relevant tests, and show the diff.</code></pre>
+<p>The workers share the selected terminal workspace. Use a single editor for overlapping files or assign separate directories to independent changes.</p></section>
+<section id="jar"><h2>Graylog JAR inventory</h2>
+<p>The original Graylog Enterprise 7.2.2 JAR was already on the VM. Open WebUI’s Python workspace tool opens the archive in the Docker container, whose mounts did not expose <code>/srv/reverse-engineering</code>. The deployed fix kept the original file on the VM and used a copy under the existing Open WebUI data mount.</p>
+<pre><code>sudo install -D -m 0644 \
+  /srv/reverse-engineering/samples/graylog-plugin-enterprise-7.2.2.jar \
+  /var/lib/open-webui/jar-samples/graylog-plugin-enterprise-7.2.2.jar
+sudo docker exec open-webui stat \
+  /app/backend/data/jar-samples/graylog-plugin-enterprise-7.2.2.jar</code></pre>
+<p>In <strong>Workspace → Tools → Graylog jar inventory</strong>, the <code>jar_inventory</code> method now defaults to <code>/app/backend/data/jar-samples/graylog-plugin-enterprise-7.2.2.jar</code> and maps the exact original host path to that copy. It enumerates the ZIP directory in place. The default and original argument each returned <strong>161,870 entries</strong>. The existing tool’s version history records the edit.</p>
+<p>For a new installation, this compact starter implements the same default and alias with an explicit sample scope. The deployed tool’s full source is visible to its editors in <strong>Workspace → Tools</strong>. Provision any licensed sample through your existing artifact process.</p>
+<details><summary>Inventory-only starter · graylog_jars</summary><pre><code>import zipfile
+
+class Tools:
+    def jar_inventory(
+        self,
+        path: str = "/app/backend/data/jar-samples/graylog-plugin-enterprise-7.2.2.jar",
+        max_entry_names: int = 50,
+    ) -&gt; dict:
+        """Summarize the approved Graylog JAR from the Open WebUI data mount."""
+        copied = "/app/backend/data/jar-samples/graylog-plugin-enterprise-7.2.2.jar"
+        legacy = "/srv/reverse-engineering/samples/graylog-plugin-enterprise-7.2.2.jar"
+        if path not in (copied, legacy):
+            return {"error": "Use the approved sample path"}
+        try:
+            with zipfile.ZipFile(copied) as z:
+                names = z.namelist()
+                classes = [name for name in names if name.endswith(".class")]
+                return {"path": copied, "total_entries": len(names), "class_count": len(classes),
+                        "sample_classes": classes[:max(0, min(max_entry_names, 100))]}
+        except (OSError, zipfile.BadZipFile) as exc:
+            return {"error": str(exc)}</code></pre></details>
+</section>
+<section id="mcp"><h2>Existing MCP and OpenAPI connections</h2>
+<p>This is the live inventory of enabled connections on ollama1. In <strong>Settings → Integrations → External Tool Servers</strong>, use <strong>MCP (Streamable HTTP)</strong> for MCP rows and <strong>OpenAPI</strong> for bridge rows. Supply the correct credential for the destination and review the granted users and groups before enabling it. Local URLs refer to the Open WebUI host in this host-network deployment.</p>
+<div class="table"><table><thead><tr><th scope="col">Name / connection ID</th><th scope="col">Type</th><th scope="col">Configured endpoint</th><th scope="col">Auth</th></tr></thead><tbody><tr><td>GitLab / gitlab</td><td>MCP</td><td>https://git.int.example.internal/api/v4/mcp</td><td>bearer</td></tr><tr><td>SonarQube / sonarqube</td><td>MCP</td><td>https://sonar.int.example.internal/mcp-rw</td><td>bearer</td></tr><tr><td>Graylog / graylog</td><td>MCP</td><td>https://graylog.int.example.internal/api/mcp</td><td>none</td></tr><tr><td>OpenProject / openproject</td><td>MCP</td><td>https://openproject.int.example.internal/mcp</td><td>bearer</td></tr><tr><td>Grafana / grafana</td><td>MCP</td><td>https://graph.int.example.internal/mcp-rw</td><td>bearer</td></tr><tr><td>Cloudflare Docs / cloudflare_docs</td><td>MCP</td><td>https://docs.mcp.cloudflare.com/mcp</td><td>none</td></tr><tr><td>Cloudflare API / cloudflare</td><td>MCP</td><td>https://mcp.cloudflare.com/mcp</td><td>bearer</td></tr><tr><td>Burp Suite / burp</td><td>OpenAPI</td><td>Existing local bridge (inventory only)</td><td>bearer</td></tr><tr><td>Home Assistant / home-assistant</td><td>MCP</td><td>http://10.1.2.202:8123/api/mcp</td><td>bearer</td></tr><tr><td>Bolt / bolt</td><td>MCP</td><td>https://bolt-demo.influencedigital.com/api/mcp</td><td>bearer</td></tr><tr><td>Cortex-1 / cortex-1</td><td>MCP</td><td>https://cortex-1.int.example.internal/mcp</td><td>bearer</td></tr><tr><td>Jarvis MCP / jarvis-mcp</td><td>MCP</td><td>https://cortex-1.int.example.internal/jarvis/mcp</td><td>bearer</td></tr><tr><td>Wazuh / wazuh</td><td>OpenAPI</td><td>http://127.0.0.1:8765</td><td>bearer</td></tr><tr><td>Ghidra / ghidra</td><td>MCP</td><td>http://localhost:1351/mcp</td><td>bearer</td></tr><tr><td>JADX / jadx</td><td>MCP</td><td>http://localhost:8650/mcp</td><td>bearer</td></tr><tr><td>Higgsfield / higgsfield</td><td>MCP</td><td>https://mcp.higgsfield.ai/mcp</td><td>OAuth 2.1</td></tr></tbody></table></div><h3>Higgsfield</h3>
+<p>For a new deployment, add an MCP (Streamable HTTP) connection named <strong>Higgsfield</strong> at <code>https://mcp.higgsfield.ai/mcp</code> and choose <strong>OAuth 2.1</strong>. Register the client if prompted, save, and authenticate with your Higgsfield account. Enable the connection in a Nemotron chat and test tool discovery before asking it to generate media.</p>
+<p>JADX and Ghidra are separate host services. The isolated JADX test used a synthetic one-class Java JAR. Nemotron issued the structured load and source calls, and JADX returned the expected Java method. In a live chat, use <code>jadx_index_status</code> and look for the actual tool result to check connectivity without switching the shared analysis session.</p>
+<pre><code>systemctl is-active jadx-headless-mcp ghidra-headless-mcp
+sudo ss -ltn '( sport = :8650 or sport = :1351 )'</code></pre>
+</section>
+<section id="upgrade"><h2>Upgrade and rollback</h2>
+<p>The production upgrade on <code>ollama1</code> moved v0.13.0 to v0.13.4. We pulled the image before downtime, saved the original unit and application data while the container was stopped, checked the restored database, and restarted using the pinned image digest. The first verification attempt extracted the database alone. The archive also contained the SQLite WAL, which was required to verify recent tool changes.</p>
+<details><summary>Upgrade commands · v0.13.0 → v0.13.4</summary><pre><code># Verified on ollama1. Commands before the cutover can run while the app is serving.
+sudo docker pull ghcr.io/open-webui/open-webui:v0.13.4
+sudo docker image inspect ghcr.io/open-webui/open-webui:v0.13.4   --format '{{range .RepoDigests}}{{println .}}{{end}}'
+sudo docker inspect open-webui --format '{{.Config.Image}}'
+df -h /var/lib/open-webui /var/backups
+
+# Run the remaining backup commands in one privileged Bash session.
+set -euo pipefail
+umask 077
+backup=$(mktemp -d /var/backups/open-webui-pre-v0.13.4-XXXXXXXX)
+cp -p /etc/systemd/system/open-webui.service "$backup/open-webui.service"
+systemctl stop open-webui
+tar --exclude='var/lib/open-webui/ops-socket' -C / -cf "$backup/application.tar"   var/lib/open-webui etc/open-webui
+tar -tf "$backup/application.tar" &gt; "$backup/archive-index.txt"
+mkdir "$backup/restore-check"
+for f in webui.db webui.db-wal; do
+    if grep -Fxq "var/lib/open-webui/$f" "$backup/archive-index.txt"; then
+        tar -xOf "$backup/application.tar" "var/lib/open-webui/$f" &gt; "$backup/restore-check/$f"
+    fi
+done
+python3 - "$backup/restore-check/webui.db" &lt;&lt;'PY'
+import sqlite3, sys
+db = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
+assert db.execute("pragma quick_check").fetchone() == ("ok",)
+assert db.execute("select count(*) from tool where id in ('systems_admin_ssh','graylog_jars')").fetchone() == (2,)
+print("Database backup and both tool records verified")
+PY
+printf 'Rollback backup: %s\n' "$backup"
+
+# Edit only the image reference in the systemd unit, preserving the existing options.
+sudoedit /etc/systemd/system/open-webui.service
+# Image reference used on ollama1:
+# ghcr.io/open-webui/open-webui:v0.13.4@sha256:d5168bfbc28609eff5bea1b438dd864cf64d185cf6582c02244865e18385b901
+systemctl daemon-reload
+systemctl start open-webui
+docker inspect open-webui --format '{{.State.Health.Status}}'
+curl -fsS http://127.0.0.1:8080/api/version</code></pre></details>
+<p>The archived database may need its accompanying WAL for a valid restore. The socket is created by systemd when the broker socket unit starts. For rollback after a migration, stop Open WebUI and both broker units, preserve the migrated data directory separately, restore the saved application archive and original service file, then reload systemd and start the broker socket and Open WebUI. Verify the HTTPS endpoint and database after restoring.</p>
+<p>Verified rollback backup on <code>ollama1</code> is <code>/var/backups/open-webui-pre-v0.13.4-S3mgP8No</code>. Keep backup ownership restricted because it contains application settings, uploads, and database records.</p></section>
+<section id="verify"><h2>Verification checklist</h2>
+<ul><li><strong>Upgrade:</strong> Docker health was healthy, and the internal HTTPS endpoint reported <code>0.13.4</code>. SQLite integrity, stored user/chat/model/tool counts, both tool source hashes, and the Systems Admin access grant were checked.</li><li><strong>Systems Admin:</strong> A live Nemotron chat emitted <code>ssh_run_diagnostic</code> and received actual uptime output. Directory listing, service status, bounded journal access, UTF-8 workspace reads, and a byte-identical SCP round trip passed. Attempts to use an unconfigured host, unsupported command, or out-of-scope path were rejected. Diagnostics and SCP were retested after the upgrade.</li><li><strong>JAR inventory:</strong> The host and container paths behaved as documented. Both accepted tool arguments returned the same entry count.</li><li><strong>MCP:</strong> Check connection discovery and a read-only tool result per integration on a new host. The inventory above records enabled configuration and endpoint type.</li></ul>
+<pre><code>curl -fsS https://chat.int.example.internal/api/version
+systemctl is-active open-webui openwebui-ops-sshd.service openwebui-ops-broker.socket
+sudo docker inspect open-webui --format '{{.State.Health.Status}}'</code></pre>
+</section>
+<section id="sources"><h2>References</h2><ul>
+<li><a href="https://github.com/open-webui/open-webui/releases/tag/v0.13.4">Open WebUI v0.13.4 release</a></li>
+<li><a href="https://docs.openwebui.com/getting-started/updating/">Official upgrade and backup guidance</a></li>
+<li><a href="https://docs.openwebui.com/features/extensibility/plugin/tools/">Workspace tools and model attachment</a></li>
+<li><a href="https://docs.openwebui.com/features/extensibility/mcp/">Native MCP setup</a></li>
+<li><a href="https://docs.openwebui.com/features/workspace/knowledge/">Open WebUI Knowledge and HTML preview</a></li>
+<li><a href="https://docs.openwebui.com/features/open-terminal/setup/connecting/">Connecting terminals and filesystem upload settings</a></li>
+<li><a href="https://docs.openwebui.com/features/open-terminal/terminal-pane/">Terminal pane and interactive shell</a></li>
+<li><a href="https://docs.openwebui.com/getting-started/quick-start/connect-an-agent/antigravity/">Antigravity in Open WebUI</a></li>
+<li><a href="https://antigravity.google/docs/cli/install/">Google Antigravity authentication</a></li>
+<li><a href="https://docs.openwebui.com/features/chat-conversations/chat-features/subagents/">Open WebUI sub-agents</a></li>
+<li><a href="https://docs.openwebui.com/troubleshooting/web-search/">Open WebUI web search</a></li>
+<li><a href="https://higgsfield.ai/enterprise-help-center/platform/integrations">Higgsfield MCP integration</a></li>
+</ul></section>
+</main></div></body></html>

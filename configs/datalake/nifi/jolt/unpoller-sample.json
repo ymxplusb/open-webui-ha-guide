@@ -1,0 +1,4 @@
+[
+  {"operation":"shift","spec":{"metric":"metric","value":"value","timestamp":"time","site_name":"site","target":"target","job":"source_job","unit":"unit","sample_id":"sample_id"}},
+  {"operation":"default","spec":{"source_job":"unifipoller","unit":"raw"}}
+]

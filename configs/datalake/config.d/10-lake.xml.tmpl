@@ -1,0 +1,25 @@
+<!-- Render CHDL_DEVNET_IP and cert paths before installing. Never install this template verbatim. -->
+<clickhouse>
+  <listen_host>127.0.0.1</listen_host>
+  <listen_host>CHDL_DEVNET_IP</listen_host>
+  <http_port remove="1"/>
+  <tcp_port remove="1"/>
+  <https_port>8443</https_port>
+  <tcp_port_secure>9440</tcp_port_secure>
+  <openSSL>
+    <server><certificateFile>/etc/clickhouse-server/tls/server.crt</certificateFile><privateKeyFile>/etc/clickhouse-server/tls/server.key</privateKeyFile><caConfig>/etc/clickhouse-server/tls/int-EXAMPLE-CA.pem</caConfig><verificationMode>none</verificationMode><loadDefaultCAFile>false</loadDefaultCAFile></server>
+    <client><caConfig>/etc/clickhouse-server/tls/int-EXAMPLE-CA.pem</caConfig><verificationMode>strict</verificationMode><loadDefaultCAFile>false</loadDefaultCAFile></client>
+  </openSSL>
+  <keeper_server>
+    <tcp_port>9181</tcp_port><server_id>1</server_id>
+    <log_storage_path>/var/lib/clickhouse/coordination/log</log_storage_path>
+    <snapshot_storage_path>/var/lib/clickhouse/coordination/snapshots</snapshot_storage_path>
+    <raft_configuration><server><id>1</id><hostname>chdl-1.int.example.internal</hostname><port>9234</port></server></raft_configuration>
+  </keeper_server>
+  <zookeeper><node><host>127.0.0.1</host><port>9181</port></node></zookeeper>
+  <remote_servers><lake><shard><internal_replication>true</internal_replication><replica><host>chdl-1.int.example.internal</host><port>9440</port><secure>1</secure></replica></shard></lake></remote_servers>
+  <macros><shard>01</shard><replica>chdl-1</replica></macros>
+  <query_log><database>system</database><table>query_log</table><ttl>event_date + INTERVAL 14 DAY</ttl></query_log>
+  <part_log><database>system</database><table>part_log</table><ttl>event_date + INTERVAL 14 DAY</ttl></part_log>
+  <storage_configuration><disks><backup_local><type>local</type><path>/srv/clickhouse-backups/</path></backup_local></disks></storage_configuration>
+</clickhouse>

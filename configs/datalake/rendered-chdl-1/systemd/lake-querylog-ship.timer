@@ -1,0 +1,10 @@
+[Unit]
+Description=Ship ClickHouse query_log to Graylog every minute (OP #1065)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

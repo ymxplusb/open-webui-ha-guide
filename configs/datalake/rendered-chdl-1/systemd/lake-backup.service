@@ -1,0 +1,10 @@
+[Unit]
+Description=ClickHouse lake nightly backup + off-host copy (OP #1065)
+Wants=network-online.target
+After=network-online.target clickhouse-server.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lake-backup.sh
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,339 @@
+<title>Open WebUI HA Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: a single reading column for shared material, splitting into two equal plan columns (A | B) wherever the options differ. */
+:root{
+  --bg:#f5f7f9; --surface:#ffffff; --sunk:#eef1f4; --ink:#1b232c; --muted:#5a6773; --line:#d6dde3;
+  --a:#1f6b8a; --a-soft:#e3f0f5; --b:#a3561f; --b-soft:#f7ebe1;
+  --ok:#2e7d4f; --warn:#a86b00; --bad:#b23b3b;
+  --f-display:"Space Grotesk",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --bg:#12171c; --surface:#192027; --sunk:#0f1418; --ink:#e3e8ec; --muted:#97a3ad; --line:#2c3640;
+  --a:#5fb3d4; --a-soft:#16303b; --b:#e0965e; --b-soft:#3a2617;
+  --ok:#5cc28a; --warn:#e0a83a; --bad:#e57373;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#12171c; --surface:#192027; --sunk:#0f1418; --ink:#e3e8ec; --muted:#97a3ad; --line:#2c3640;
+  --a:#5fb3d4; --a-soft:#16303b; --b:#e0965e; --b-soft:#3a2617;
+  --ok:#5cc28a; --warn:#e0a83a; --bad:#e57373;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:44px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:2rem;font-weight:600}
+h2{font-size:1.35rem;font-weight:600}
+h3{font-size:1.05rem;font-weight:600}
+p{margin:0;max-width:72ch}
+code,.mono{font-family:var(--f-mono);font-size:.86em}
+.eyebrow{font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600}
+section{display:flex;flex-direction:column;gap:16px}
+header.top{padding-top:40px;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid var(--line);padding-bottom:24px}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--muted);font-size:.88rem}
+.meta b{color:var(--ink);font-weight:500}
+ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+.assume{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.assume div{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.assume .v{font-family:var(--f-display);font-size:1.25rem;font-weight:600}
+.assume .k{font-size:.84rem;color:var(--muted)}
+
+/* side by side */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+@media (max-width:860px){.duo{grid-template-columns:1fr}}
+.plan{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:6px;padding:20px;display:flex;flex-direction:column;gap:18px}
+.plan.a{--c:var(--a);--c-soft:var(--a-soft)}
+.plan.b{--c:var(--b);--c-soft:var(--b-soft)}
+.tag{display:inline-block;font-family:var(--f-mono);font-size:.75rem;font-weight:500;color:var(--c);background:var(--c-soft);padding:2px 8px;border-radius:4px}
+.plan h3{color:var(--ink)}
+.sub{color:var(--muted);font-size:.9rem}
+
+/* diagrams */
+.diagram{background:var(--sunk);border-radius:6px;padding:16px;display:flex;flex-direction:column;align-items:stretch;gap:10px;font-size:.82rem}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.node{background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:8px 10px;flex:1 1 140px;max-width:220px;display:flex;flex-direction:column;gap:2px}
+.node b{font-family:var(--f-mono);font-weight:500;font-size:.82rem}
+.node span{color:var(--muted);font-size:.78rem}
+.node.vip{border:1.5px dashed var(--c);background:var(--c-soft);text-align:center;max-width:260px}
+.node.spof{border-color:var(--warn)}
+.arrow{text-align:center;color:var(--muted);font-family:var(--f-mono);line-height:1}
+.box{border:1px dashed var(--line);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.box > .lbl{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:none}
+thead th{background:var(--sunk);font-weight:600;font-size:.8rem;white-space:nowrap}
+td.n{text-align:right;white-space:nowrap}
+tfoot td{font-weight:600;background:var(--sunk)}
+th.ca{color:var(--a)} th.cb{color:var(--b)}
+.plan .tbl{border-radius:4px}
+
+.pill{display:inline-block;font-size:.74rem;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+
+pre{margin:0;background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:14px 16px;overflow-x:auto;font-family:var(--f-mono);font-size:.8rem;line-height:1.6}
+pre .c{color:var(--muted)}
+.callout{border-left:3px solid var(--warn);background:var(--surface);padding:12px 16px;border-radius:0 6px 6px 0;display:flex;flex-direction:column;gap:6px}
+.callout.rec{border-left-color:var(--ok)}
+ol.steps{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:8px}
+ol.steps li::marker{font-family:var(--f-mono);color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media (max-width:860px){.two{grid-template-columns:1fr}}
+footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);padding-top:16px}
+a{color:var(--a)}
+</style>
+
+<div class="wrap">
+
+<header class="top">
+  <span class="eyebrow">Deployment plan · draft for review</span>
+  <h1>Open WebUI for a 30-person team</h1>
+  <p>Two ways to run Open WebUI so that one server can fail, or be patched, without taking chat down: <b>A</b> on three virtual machines with haproxy and keepalived, or <b>B</b> on Kubernetes with the official Helm chart. Both share the same data tier and the same application settings. The difference is how the web tier is run and who operates it.</p>
+  <div class="meta"><span>Prepared <b>2026-11-23</b></span><span>Tracking <b>OP #1054</b></span><span>Scope <b>web, data and load-balancing tiers</b> (model servers sized separately, see section 6)</span></div>
+</header>
+
+<section>
+  <span class="eyebrow">1 · Sizing assumptions</span>
+  <h2>What the plan is sized for</h2>
+  <div class="assume">
+    <div><span class="v">30</span><span class="k">named users, signing in through the directory (LDAP or OIDC)</span></div>
+    <div><span class="v">10–15</span><span class="k">chats open at the busiest hour (about half the team)</span></div>
+    <div><span class="v">3–6</span><span class="k">answers being generated at the same moment; this is what the model servers must handle</span></div>
+    <div><span class="v">≤ 50 GB</span><span class="k">documents and uploads in year one, plus the embeddings made from them</span></div>
+  </div>
+  <p>At this size the web tier is lightly loaded. One Open WebUI container could carry the load by itself. The second instance is there for <b>availability</b>: patching, a host failure, or a bad upgrade on one node.</p>
+</section>
+
+<section>
+  <span class="eyebrow">2 · Shared by both options</span>
+  <h2>The data tier and application settings</h2>
+  <p>Running more than one Open WebUI instance requires every instance to share the same state. These pieces are the same in A and B.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Component</th><th>Why it is needed with two instances</th><th>Choice</th></tr></thead>
+    <tbody>
+      <tr><td>PostgreSQL 16</td><td>SQLite is a single local file and cannot be shared between instances. Putting it on NFS risks corruption.</td><td>One Postgres server, database <code>openwebui</code></td></tr>
+      <tr><td>pgvector</td><td>The default Chroma vector store keeps files inside each container, so a document uploaded on one instance would not be searchable from the other.</td><td>Extension in the same Postgres</td></tr>
+      <tr><td>Redis 7</td><td>Carries websocket traffic and shared app state so streamed answers keep working when requests land on different instances.</td><td>One Redis, password protected</td></tr>
+      <tr><td>Shared file storage</td><td>Uploaded files must be readable by every instance.</td><td>MinIO (S3 API) on the data VM, or an existing S3/NFS service</td></tr>
+      <tr><td>One secret key</td><td>Sign-in tokens are signed with <code>WEBUI_SECRET_KEY</code>. Different keys log users out as they move between instances.</td><td>Generated once, kept in the secret store</td></tr>
+      <tr><td>TLS certificate</td><td>Users reach one name, for example <code>chat.example.internal</code>.</td><td>From the internal CA, ending at the load balancer or ingress</td></tr>
+    </tbody>
+  </table></div>
+<pre><span class="c"># Same on every Open WebUI instance (A: docker env file · B: Helm values / Secret)</span>
+DATABASE_URL=postgresql://owui:${PG_PASSWORD}@owui-db:5432/openwebui
+VECTOR_DB=pgvector
+PGVECTOR_DB_URL=postgresql://owui:${PG_PASSWORD}@owui-db:5432/openwebui
+REDIS_URL=redis://:${REDIS_PASSWORD}@owui-db:6379/0
+ENABLE_WEBSOCKET_SUPPORT=true
+WEBSOCKET_MANAGER=redis
+WEBSOCKET_REDIS_URL=redis://:${REDIS_PASSWORD}@owui-db:6379/1
+WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY}            <span class="c"># identical on every instance</span>
+STORAGE_PROVIDER=s3
+S3_ENDPOINT_URL=https://owui-db:9000
+S3_BUCKET_NAME=openwebui
+RAG_EMBEDDING_ENGINE=ollama                     <span class="c"># run embeddings on the model server, not in each web container</span>
+UVICORN_WORKERS=1                               <span class="c"># scale with instances, not workers</span></pre>
+  <div class="callout">
+    <b>Upgrade rule for both options</b>
+    <p>Open WebUI changes its database schema at startup. Upgrade <b>one instance first</b>, let it finish starting, then upgrade the other. Never start two new versions against the database at the same moment. Take a <code>pg_dump</code> before every upgrade.</p>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">3 · The two options</span>
+  <h2>Side by side</h2>
+  <div class="duo">
+
+    <article class="plan a">
+      <div><span class="tag">Option A</span></div>
+      <h3>Three VMs: haproxy and keepalived on the app nodes</h3>
+      <p class="sub">The Jarvis pattern, merged: each Open WebUI VM also runs haproxy, and keepalived floats one IP between the two. No separate load balancer VMs.</p>
+      <div class="diagram" aria-label="Option A layout">
+        <div class="row"><div class="node vip"><b>chat VIP</b><span>keepalived (VRRP) · one IP</span></div></div>
+        <div class="arrow">↙ ↘</div>
+        <div class="row">
+          <div class="node"><b>owui-a</b><span>haproxy · keepalived MASTER<br>Open WebUI container</span></div>
+          <div class="node"><b>owui-b</b><span>haproxy · keepalived BACKUP<br>Open WebUI container</span></div>
+        </div>
+        <div class="arrow">↘ ↙</div>
+        <div class="row"><div class="node spof"><b>owui-db</b><span>Postgres 16 + pgvector · Redis 7 · MinIO</span></div></div>
+        <div class="arrow">↓</div>
+        <div class="row"><div class="node"><b>model servers</b><span>Ollama / vLLM (separate)</span></div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>VM</th><th>vCPU</th><th>RAM</th><th>Disk</th></tr></thead>
+        <tbody>
+          <tr><td>owui-a</td><td class="n">4</td><td class="n">8 GB</td><td class="n">60 GB</td></tr>
+          <tr><td>owui-b</td><td class="n">4</td><td class="n">8 GB</td><td class="n">60 GB</td></tr>
+          <tr><td>owui-db</td><td class="n">4</td><td class="n">16 GB</td><td class="n">250 GB</td></tr>
+        </tbody>
+        <tfoot><tr><td>Total</td><td class="n">12</td><td class="n">32 GB</td><td class="n">370 GB</td></tr></tfoot>
+      </table></div>
+      <ul>
+        <li><b>IP addresses:</b> 4 (three VMs and the VIP), plus one DNS record.</li>
+        <li><b>Software:</b> Docker, haproxy, keepalived, Postgres, Redis, MinIO. All standard OS packages or one container each.</li>
+        <li><b>Placement:</b> keep owui-a and owui-b on different hypervisor hosts (a VM anti-affinity rule). Put owui-db on the fastest storage you have.</li>
+        <li><b>haproxy:</b> health check <code>GET /health</code> on both instances, websocket-friendly timeouts (<code>timeout tunnel 1h</code>), source-IP stickiness.</li>
+      </ul>
+    </article>
+
+    <article class="plan b">
+      <div><span class="tag">Option B</span></div>
+      <h3>Kubernetes with the Open WebUI Helm chart</h3>
+      <p class="sub">Two Open WebUI pods behind an ingress controller, with a load-balancer IP from MetalLB (or the platform's own). Postgres stays outside the cluster on a VM.</p>
+      <div class="diagram" aria-label="Option B layout">
+        <div class="row"><div class="node vip"><b>ingress VIP</b><span>MetalLB · ingress-nginx · TLS</span></div></div>
+        <div class="arrow">↓</div>
+        <div class="box">
+          <span class="lbl">namespace open-webui</span>
+          <div class="row">
+            <div class="node"><b>open-webui-0</b><span>pod · node 1</span></div>
+            <div class="node"><b>open-webui-1</b><span>pod · node 2</span></div>
+          </div>
+          <div class="row"><div class="node"><b>redis</b><span>pod (chart subchart)</span></div></div>
+        </div>
+        <div class="arrow">↓</div>
+        <div class="row"><div class="node spof"><b>owui-db (VM)</b><span>Postgres 16 + pgvector · MinIO</span></div></div>
+        <div class="arrow">↓</div>
+        <div class="row"><div class="node"><b>model servers</b><span>Ollama / vLLM (separate)</span></div></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Item</th><th>vCPU</th><th>RAM</th><th>Disk</th></tr></thead>
+        <tbody>
+          <tr><td>2 × Open WebUI pod (requests)</td><td class="n">2</td><td class="n">4 GB</td><td class="n">—</td></tr>
+          <tr><td>2 × Open WebUI pod (limits)</td><td class="n">4</td><td class="n">8 GB</td><td class="n">—</td></tr>
+          <tr><td>Redis pod</td><td class="n">0.5</td><td class="n">1 GB</td><td class="n">5 GB PVC</td></tr>
+          <tr><td>owui-db VM</td><td class="n">4</td><td class="n">16 GB</td><td class="n">250 GB</td></tr>
+        </tbody>
+        <tfoot><tr><td>Existing cluster</td><td class="n">4.5 + 4</td><td class="n">9 + 16 GB</td><td class="n">255 GB</td></tr></tfoot>
+      </table></div>
+      <div class="tbl"><table>
+        <thead><tr><th>If a cluster must be built</th><th>vCPU</th><th>RAM</th><th>Disk</th></tr></thead>
+        <tbody>
+          <tr><td>3 × node (control plane + worker)</td><td class="n">12</td><td class="n">48 GB</td><td class="n">300 GB</td></tr>
+          <tr><td>owui-db VM</td><td class="n">4</td><td class="n">16 GB</td><td class="n">250 GB</td></tr>
+          <tr><td>Image registry (air-gapped only)</td><td class="n">2</td><td class="n">4 GB</td><td class="n">200 GB</td></tr>
+        </tbody>
+        <tfoot><tr><td>Total</td><td class="n">16–18</td><td class="n">64–68 GB</td><td class="n">550–750 GB</td></tr></tfoot>
+      </table></div>
+      <ul>
+        <li><b>IP addresses:</b> one load-balancer IP from the cluster pool, plus the DB VM.</li>
+        <li><b>Chart settings:</b> <code>replicaCount: 2</code>, pod anti-affinity across nodes, <code>ollama.enabled: false</code>, external <code>DATABASE_URL</code>, Redis enabled, a PodDisruptionBudget of <code>minAvailable: 1</code>.</li>
+        <li><b>No shared volume needed</b> because uploads go to MinIO/S3. That avoids needing ReadWriteMany storage.</li>
+        <li><b>Secrets</b> (DB, Redis, secret key) as Kubernetes Secrets fed from the secret store, never in the values file.</li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">4 · Comparison</span>
+  <h2>Resources, failure behaviour and effort</h2>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th class="ca">A · Three VMs</th><th class="cb">B · Existing cluster</th><th class="cb">B · New cluster</th></tr></thead>
+    <tbody>
+      <tr><td>Compute added</td><td>12 vCPU · 32 GB</td><td>~9 vCPU · ~25 GB</td><td>16–18 vCPU · 64–68 GB</td></tr>
+      <tr><td>Things to patch and run</td><td>3 VMs</td><td>1 VM + a namespace</td><td>4–5 VMs + Kubernetes itself</td></tr>
+      <tr><td>One app instance fails</td><td><span class="pill ok">~3 s</span> VIP moves, sessions continue</td><td><span class="pill ok">seconds</span> other pod already serving</td><td><span class="pill ok">seconds</span> other pod already serving</td></tr>
+      <tr><td>A whole host fails</td><td><span class="pill ok">~3 s</span> keepalived</td><td><span class="pill ok">seconds</span> second pod; replacement pod after ~5 min eviction</td><td><span class="pill ok">seconds</span> same as left</td></tr>
+      <tr><td>Database host fails</td><td><span class="pill warn">2–5 min</span> outage until vSphere HA restarts the VM</td><td><span class="pill warn">2–5 min</span> same</td><td><span class="pill warn">2–5 min</span> same</td></tr>
+      <tr><td>Upgrading Open WebUI</td><td>Pull image on owui-a, start, then owui-b. Scripted.</td><td><code>helm upgrade</code> rolling, one pod at a time</td><td><code>helm upgrade</code>; Kubernetes upgrades on top</td></tr>
+      <tr><td>Patching the OS</td><td>Move the VIP away, patch, return; repeat</td><td>Platform team drains nodes</td><td>You drain and patch three nodes</td></tr>
+      <tr><td>Air-gapped install</td><td>Copy images and packages once</td><td>Images into the existing registry</td><td>Registry, charts, node images, CNI, MetalLB, ingress all mirrored</td></tr>
+      <tr><td>Skills the team needs</td><td>Linux, Docker, haproxy</td><td>Helm, kubectl</td><td>Kubernetes operations, etcd backup, certificates, CNI</td></tr>
+      <tr><td>Estimated build time</td><td>2–3 days</td><td>1–2 days</td><td>1–2 weeks</td></tr>
+      <tr><td>Best when</td><td>No cluster exists, small ops team</td><td>A supported cluster already exists</td><td>Kubernetes is wanted for other workloads too</td></tr>
+    </tbody>
+  </table></div>
+  <p class="sub">Failover times are typical values for keepalived defaults, Kubernetes default eviction (300 s) and vSphere HA restart. Build times are estimates for one engineer and assume the model servers already exist.</p>
+</section>
+
+<section>
+  <span class="eyebrow">5 · Risks common to both</span>
+  <h2>What still needs a decision</h2>
+  <div class="two">
+    <div class="callout">
+      <b>The database is a single point of failure</b>
+      <p>Both options rely on one Postgres VM. For 30 users that is a reasonable trade: vSphere HA restarts it in minutes, and nightly <code>pg_dump</code> plus WAL archiving limits data loss to minutes. A Postgres cluster (Patroni, or CloudNativePG in option B) removes the gap but roughly doubles the operating work. Revisit if the outage budget is under 5 minutes.</p>
+    </div>
+    <div class="callout">
+      <b>Backups must include three things</b>
+      <p>The Postgres database (chats, users, settings, vectors), the MinIO bucket (uploaded files) and the secret key. Losing the key logs everyone out and breaks stored credentials for connections. Test one full restore before go-live.</p>
+    </div>
+    <div class="callout">
+      <b>Start on Postgres from day one</b>
+      <p>Open WebUI has no supported tool to move an existing SQLite install to Postgres. Moving later means community scripts or starting fresh, so build on Postgres even if only one instance runs at first.</p>
+    </div>
+    <div class="callout">
+      <b>Embedding models use a lot of memory</b>
+      <p>By default each Open WebUI container loads its own embedding model for document search, about 1–2 GB of RAM per instance and slow on CPU. Pointing embeddings at the model server (<code>RAG_EMBEDDING_ENGINE=ollama</code>) keeps the web tier small and the results the same on every instance.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">6 · Model servers</span>
+  <h2>Capacity comes from the model servers, not the web tier</h2>
+  <p>A second Open WebUI instance does not make answers faster. Response speed for 30 users depends on how many generations the model servers can run at once. Size them separately from this plan.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Model size (4-bit)</th><th>Weights in GPU memory</th><th>Extra per parallel chat (8k context)</th><th>For 6 parallel chats</th></tr></thead>
+    <tbody>
+      <tr><td>8B</td><td class="n">~5 GB</td><td class="n">~1 GB</td><td class="n">~11 GB</td></tr>
+      <tr><td>30B</td><td class="n">~18 GB</td><td class="n">~2 GB</td><td class="n">~30 GB</td></tr>
+      <tr><td>70B</td><td class="n">~40 GB</td><td class="n">~2.5 GB</td><td class="n">~55 GB</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Ollama</b> needs <code>OLLAMA_NUM_PARALLEL</code> raised (for example to 4–6) and the model kept loaded (<code>OLLAMA_KEEP_ALIVE=-1</code>), or users queue behind each other and wait for reloads.</li>
+    <li><b>vLLM</b> batches concurrent requests far better than Ollama and is the better fit if most of the team uses one model at the same time.</li>
+    <li>Figures are rough planning numbers. Real use depends on the model's architecture and context length, so measure with a load test of 6 parallel chats before go-live.</li>
+  </ul>
+</section>
+
+<section>
+  <span class="eyebrow">7 · Recommendation and rollout</span>
+  <h2>Which one to build</h2>
+  <div class="callout rec">
+    <b>Use B if a supported Kubernetes cluster already exists at work. Otherwise use A.</b>
+    <p>Building a new cluster only for a 30-user chat service adds more to operate than the service itself. Option A gives the same failover for the web tier with three VMs and tools the team already knows. The data tier is identical, so moving from A to B later means redeploying only the web tier.</p>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Rollout order</h3>
+      <ol class="steps">
+        <li>Build <code>owui-db</code>: Postgres 16 with pgvector, Redis, MinIO. Set up backups and restore once.</li>
+        <li>Deploy one Open WebUI instance against it. Connect directory sign-in and the model servers. Have two or three people use it for a few days.</li>
+        <li>Add the second instance with the same settings and secret key.</li>
+        <li>Put the VIP (A) or ingress (B) in front, with the TLS certificate and DNS record.</li>
+        <li>Test failure: stop one instance during a streaming answer, then stop a whole host. Confirm users stay signed in.</li>
+        <li>Load test 6 parallel chats against the model servers.</li>
+        <li>Open to all 30 users.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Questions to answer first</h3>
+      <ul>
+        <li>Does work already run a Kubernetes cluster that this team can deploy to?</li>
+        <li>Is the network air-gapped? That decides how images and packages get in.</li>
+        <li>Where do the models run, on what GPUs, and which models?</li>
+        <li>Sign-in through LDAP or OIDC, and which groups get access?</li>
+        <li>How long must chats and uploads be kept, and are there rules about deleting them?</li>
+        <li>How long an outage is acceptable? Under 5 minutes changes the database design.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>Draft by Claude for James · OpenProject #1054 · Values in sections 3, 4 and 6 are planning estimates to confirm against the work environment.</footer>
+</div>

@@ -1,0 +1,5 @@
+[
+  {"operation":"shift","spec":{"*":"raw.&"}},
+  {"operation":"shift","spec":{"raw":{"@":"raw","id":"event_id","timestamp":"time","agent":{"name":"actor","id":"site"},"rule":{"id":"rule_id","level":"wazuh_level"},"data":{"srcip":"src_ip","dstip":"dst_ip"}}}},
+  {"operation":"default","spec":{"source":"wazuh_alerts","stream":"alerts","class_uid":2004,"category_uid":2,"product":"Wazuh","src_ip":"","dst_ip":""}}
+]

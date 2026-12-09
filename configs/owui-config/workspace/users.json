@@ -1,0 +1,29 @@
+{
+  "_note": "Exported read-only from the live Postgres config of Open WebUI v0.13.4 (owui-db .168) on 2026-11-24 for OP #1074. Secrets replaced by <secret: vault-path#field>; never commit a filled copy. Users are created by their first LDAP/OIDC sign-in, except the break-glass admin.",
+  "users": [
+    {
+      "id": "c6b3f143-0183-45cb-934f-4ae3814a0bdc",
+      "name": "Open WebUI Admin",
+      "email": "openwebui-admin@int.example.internal",
+      "role": "admin",
+      "has_oauth": false,
+      "created": "2026-10-15T22:12:23+00:00"
+    },
+    {
+      "id": "<OWUI_OIDC_APP_ID>",
+      "name": "Lab Admin",
+      "email": "labadmin@int.example.internal",
+      "role": "admin",
+      "has_oauth": true,
+      "created": "2026-10-15T22:12:57+00:00"
+    },
+    {
+      "id": "ff6ebc83-2a8b-4f2f-a56e-8fc27648de8a",
+      "name": "LIRA Eval",
+      "email": "lira-eval@int.example.internal",
+      "role": "user",
+      "has_oauth": false,
+      "created": "2026-11-04T21:04:08+00:00"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+<!-- Rendered on chdl-1 with SHA-256 hashes from Vault creds/apps/clickhouse/chdl-1 (never committed). Shape only. -->
+<clickhouse><users>
+  <default><password remove="1"/><password_sha256_hex>RANDOM_NEVER_STORED</password_sha256_hex><networks replace="1"><ip>127.0.0.1</ip><ip>::1</ip></networks></default>
+  <lake_bootstrap><password_sha256_hex>SHA256_OF_lake_bootstrap</password_sha256_hex><networks><ip>127.0.0.1</ip><ip>::1</ip></networks><profile>default</profile><quota>default</quota><access_management>1</access_management><named_collection_control>1</named_collection_control></lake_bootstrap>
+</users></clickhouse>

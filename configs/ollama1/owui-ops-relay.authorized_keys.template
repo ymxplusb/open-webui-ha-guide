@@ -1,0 +1,2 @@
+restrict,from="10.1.0.166",command="/usr/bin/python3 -I /usr/local/libexec/owui-ops-bridge.py" <public key of owui-ops-relay@owui-a>
+restrict,from="10.1.0.167",command="/usr/bin/python3 -I /usr/local/libexec/owui-ops-bridge.py" <public key of owui-ops-relay@owui-b>

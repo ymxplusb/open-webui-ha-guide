@@ -1,0 +1,61 @@
+# owui-app - Open WebUI v0.13.4, IDENTICAL on owui-a and owui-b except /etc/open-webui/node.env (OP #1055). DRAFT - nothing deployed.
+# Supervised by systemd (open-webui.service in this folder), exactly like ollama-1 today:
+#   ollama-1: systemd Restart=always + `docker run --rm --network host` (container RestartPolicy "no").
+# So this file sets restart: "no" and runs in the foreground under systemd; do NOT also add a docker
+# restart policy (two supervisors fight over the container).
+#
+# NETWORK: host networking, as on ollama-1 today. Open WebUI listens on 0.0.0.0:8080 (HOST/PORT in the
+# env file). ufw on each node allows 8080/tcp ONLY from OWUI_A_IP and OWUI_B_IP (haproxy on both nodes
+# reaches both backends). With host networking ufw really filters; a "ports:" mapping would bypass ufw
+# (Docker DNAT happens before ufw's INPUT chain).
+#   ufw allow from OWUI_A_IP to any port 8080 proto tcp comment 'owui haproxy a'
+#   ufw allow from OWUI_B_IP to any port 8080 proto tcp comment 'owui haproxy b'
+
+name: owui-app
+
+services:
+  open-webui:
+    # SAME image + digest that runs on ollama-1 today (verified read-only 2026-11-23:
+    # docker image RepoDigests and the ExecStart line of /etc/systemd/system/open-webui.service on .44)
+    image: ghcr.io/open-webui/open-webui:v0.14.0@sha256:91698f9fdb11b70a07db780f95a1d4dd06ffdfa36a0830424bb0ff4312e12c10
+    container_name: open-webui
+    network_mode: host
+    restart: "no"                      # systemd is the supervisor (see header)
+    # ORDER MATTERS: the node file is last, so its values win (compose env_file: later files override earlier).
+    # format: raw = values taken literally, exactly like today's `docker run --env-file` on .44 (no quote stripping, no
+    # ${VAR} interpolation - a secret containing `$` or quotes would otherwise be silently altered). Compose >= 2.30.
+    env_file:
+      - path: /etc/open-webui/open-webui.env   # COMMON, 0600 root:root, rendered from open-webui.env.template
+        format: raw
+      - path: /etc/open-webui/node.env         # NODE-SPECIFIC, 0600 root:root, node-owui-a.env or node-owui-b.env
+        format: raw
+    stop_grace_period: 30s             # = today's `docker stop -t 30`
+    volumes:
+      # --- kept from ollama-1 today ---
+      # Per-node data dir. With Postgres/pgvector/NFS it only holds cache/ (embedding + whisper models,
+      # HF_HOME, ~889 MB on .44 today) plus the mount points below.
+      - /var/lib/open-webui:/app/backend/data
+      - /var/log/open-webui:/app/backend/audit                 # AUDIT_LOGS_FILE_PATH=/app/backend/audit/audit.log
+      - /etc/open-webui/int-EXAMPLE-CA.crt:/etc/open-webui/int-EXAMPLE-CA.crt:ro            # LDAP_CA_CERT_FILE
+      - /etc/open-webui/oidc-ca-bundle.crt:/etc/open-webui/oidc-ca-bundle.crt:ro  # SSL_CERT_FILE
+      # --- NEW for HA (from out/henry-sidecars-plan.md) ---
+      # Systems Admin broker: owui-ops-relay.service holds an ssh -L unix-socket forward to .44 at
+      # /run/owui-ops-relay/broker.sock (RuntimeDirectoryPreserve=yes, so the bind keeps the same inode
+      # across relay restarts). The Tool's hardcoded path /app/backend/data/ops-socket/broker.sock is unchanged.
+      - /run/owui-ops-relay:/app/backend/data/ops-socket
+      # graylog_jars Tool sample (copied from .44, sha256-checked); read-only
+      - /srv/owui-samples/jar-samples:/app/backend/data/jar-samples:ro
+      # D2 (James): uploads on NFS from owui-db (fstab.owui-uploads, nfsvers=4.2,hard), shared by both nodes.
+      # UPLOAD_DIR = DATA_DIR/'uploads' (config.py v0.13.4 line 174); STORAGE_PROVIDER=local.
+      - /srv/owui-uploads:/app/backend/data/uploads
+    healthcheck:
+      # Same probe as the vendor Dockerfile HEALTHCHECK (Dockerfile v0.13.4 line 217); explicit here so
+      # compose/haproxy/keepalived all agree on what "healthy" means.
+      test: ["CMD-SHELL", "curl --silent --fail http://127.0.0.1:8080/health | jq -ne 'input.status == true' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 180s               # first start runs alembic migrations + loads embedding model
+    logging:
+      driver: json-file                # = ollama-1 today ({"Type":"json-file","Config":{}}), plus rotation
+      options: {max-size: "100m", max-file: "5"}

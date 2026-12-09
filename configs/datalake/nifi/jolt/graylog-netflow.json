@@ -1,0 +1,7 @@
+[
+  {"operation":"shift","spec":{"*":"raw.&"}},
+  {"operation":"shift","spec":{"raw":{"@":"raw","timestamp":"time","src_addr":"src_ip","dst_addr":"dst_ip","src_port":"src_port","dst_port":"dst_port",
+    "protocol":"protocol","bytes":"bytes","packets":"packets","site":"site","event_id":"event_id"}}},
+  {"operation":"default","spec":{"collector":"graylog_udm_netflow","site":"example","src_ip":"","dst_ip":"","src_port":0,"dst_port":0,"packets":0,"protocol":""}},
+  {"operation":"modify-overwrite-beta","spec":{"src_port":"=toInteger","dst_port":"=toInteger","bytes":"=toLong","packets":"=toLong","protocol":"=toString","src_ip":"=toString","dst_ip":"=toString"}}
+]

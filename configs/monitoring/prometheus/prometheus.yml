@@ -1,0 +1,664 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  scrape_timeout: 10s
+  external_labels:
+    monitor: example-Monitoring
+rule_files:
+- /etc/prometheus/rules/*.yml
+scrape_configs:
+- job_name: kafka
+  scrape_interval: 15s
+  static_configs:
+  - targets:
+    - broker1.int.example.internal:9404
+    - broker2.int.example.internal:9404
+    - broker3.int.example.internal:9404
+- job_name: kafka-exporter
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - broker1.int.example.internal:9308
+- job_name: nific1
+  scheme: https
+  metrics_path: /nifi-api/flow/metrics/prometheus
+  static_configs:
+  - targets:
+    - 10.1.0.105:8443
+  tls_config:
+    ca_file: /etc/prometheus/certs/ca.crt
+    cert_file: /etc/prometheus/certs/prometheus.crt
+    key_file: /etc/prometheus/certs/prometheus.key
+- job_name: nific2
+  scheme: https
+  metrics_path: /nifi-api/flow/metrics/prometheus
+  static_configs:
+  - targets:
+    - 10.1.0.106:8443
+  tls_config:
+    ca_file: /etc/prometheus/certs/ca.crt
+    cert_file: /etc/prometheus/certs/prometheus.crt
+    key_file: /etc/prometheus/certs/prometheus.key
+- job_name: zookeeper
+  static_configs:
+  - targets:
+    - nific1.int.example.internal:7000
+    - nific2.int.example.internal:7000
+    - nific3.int.example.internal:7000
+- job_name: vmware-vcenter
+  metrics_path: /metrics
+  scrape_interval: 60s
+  scrape_timeout: 55s
+  static_configs:
+  - targets:
+    - vmware-exporter:9272
+    labels:
+      vcenter: vc.int.example.internal
+- job_name: monitoring-node
+  # OP #1067 tune: keep node_systemd_unit_state only for state active|failed (the only states any rule/dashboard reads),
+  # drop node_scrape_collector_{duration_seconds,success} (unused).
+  metric_relabel_configs:
+  - source_labels: [__name__, state]
+    regex: node_systemd_unit_state;(activating|deactivating|inactive)
+    action: drop
+  - source_labels: [__name__]
+    regex: node_scrape_collector_(duration_seconds|success)
+    action: drop
+  scrape_interval: 15s
+  static_configs:
+  - targets:
+    - node-exporter:9100
+    labels:
+      role: grafana-prometheus
+      os: ubuntu
+- job_name: docker-cadvisor
+  scrape_interval: 15s
+  static_configs:
+  - targets:
+    - cadvisor:8080
+    labels:
+      role: docker
+- job_name: ubuntu-node-exporter
+  # OP #1067 tune: keep node_systemd_unit_state only for state active|failed (the only states any rule/dashboard reads),
+  # drop node_scrape_collector_{duration_seconds,success} (unused).
+  metric_relabel_configs:
+  - source_labels: [__name__, state]
+    regex: node_systemd_unit_state;(activating|deactivating|inactive)
+    action: drop
+  - source_labels: [__name__]
+    regex: node_scrape_collector_(duration_seconds|success)
+    action: drop
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - graph.int.example.internal:9100
+    - vault.int.example.internal:9100
+    - git.int.example.internal:9100
+    - sonar.int.example.internal:9100
+    - saltstack.int.example.internal:9100
+    - broker1.int.example.internal:9100
+    - broker2.int.example.internal:9100
+    - broker3.int.example.internal:9100
+    - nific1.int.example.internal:9100
+    - nific2.int.example.internal:9100
+    - nific3.int.example.internal:9100
+    - cortex-1.int.example.internal:9100
+    - cortex-ai.int.example.internal:9100
+    - cortex-qc-fips.int.example.internal:9100
+    - owui-qc-fips.int.example.internal:9100
+    - ht-1.int.example.internal:9100
+    - wui-1.int.example.internal:9100
+    - sentinel.int.example.internal:9100
+    - owui-1.int.example.internal:9100
+    - owui-lab.int.example.internal:9100
+    - owui-a.int.example.internal:9100
+    - owui-b.int.example.internal:9100
+    - owui-db.int.example.internal:9100
+    - chdl-1.int.example.internal:9100
+    # OP #1069: storage coverage (2026-11-24)
+    - codexregistry.int.example.internal:9100
+    - graylog.int.example.internal:9100
+    - openproject.int.example.internal:9100
+    - topicmanager.int.example.internal:9100
+    - userdesktop2.int.example.internal:9100
+    - smtp.int.example.internal:9100
+    - files.int.example.internal:9100
+    - snoopy.int.example.internal:9100
+    - terraform-1.int.example.internal:9100
+    - 10.1.2.201:9100
+    - touchpad1.int.example.internal:9100  # OP #1072
+    - unifi-takserver.int.example.internal:9100  # OP #1072
+    labels:
+      os: ubuntu
+- job_name: windows-exporter
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - dc1.int.example.internal:9182
+    - ca.int.example.internal:9182  # OP #1069
+    - dc2.int.example.internal:9182  # OP #1072
+    - ftams.int.example.internal:9182  # OP #1072
+    - win11desk3.int.example.internal:9182  # OP #1072
+    - win11desk4.int.example.internal:9182  # OP #1072
+    labels:
+      os: windows
+- job_name: blackbox-https
+  metrics_path: /probe
+  params:
+    module:
+    - http_2xx
+  static_configs:
+  - targets:
+    - https://graph.int.example.internal/
+    labels:
+      service: Grafana
+      category: Monitoring
+  - targets:
+    - https://prom.int.example.internal/
+    labels:
+      service: Prometheus
+      category: Monitoring
+  - targets:
+    - https://git.int.example.internal/
+    labels:
+      service: Git
+      category: DevOps
+  - targets:
+    - https://sonar.int.example.internal/
+    labels:
+      service: SonarQube
+      category: DevOps
+  - targets:
+    - https://vault.int.example.internal:8200/ui/
+    labels:
+      service: Vault
+      category: Security
+  - targets:
+    - https://10.1.0.11/
+    labels:
+      service: Aria Log Insight
+      category: Logging
+  relabel_configs:
+  - source_labels:
+    - __address__
+    target_label: __param_target
+  - source_labels:
+    - __param_target
+    target_label: instance
+  - target_label: __address__
+    replacement: blackbox-exporter:9115
+- job_name: blackbox-tcp
+  metrics_path: /probe
+  params:
+    module:
+    - tcp_connect
+  static_configs:
+  - targets:
+    - dc1.int.example.internal:636
+    labels:
+      service: Active Directory LDAPS
+      category: Directory
+  - targets:
+    - saltstack.int.example.internal:4505
+    - saltstack.int.example.internal:4506
+    labels:
+      service: SaltStack
+      category: Automation
+  - targets:
+    - 10.1.0.11:9543
+    labels:
+      service: Aria Log Insight Ingest
+      category: Logging
+  - targets:
+    - 172.18.0.1:443
+    labels:
+      service: Docker Gateway HTTPS
+      category: Docker
+  relabel_configs:
+  - source_labels:
+    - __address__
+    target_label: __param_target
+  - source_labels:
+    - __param_target
+    target_label: instance
+  - target_label: __address__
+    replacement: blackbox-exporter:9115
+- job_name: aria-node
+  # OP #1067 tune: keep node_systemd_unit_state only for state active|failed (the only states any rule/dashboard reads),
+  # drop node_scrape_collector_{duration_seconds,success} (unused).
+  metric_relabel_configs:
+  - source_labels: [__name__, state]
+    regex: node_systemd_unit_state;(activating|deactivating|inactive)
+    action: drop
+  - source_labels: [__name__]
+    regex: node_scrape_collector_(duration_seconds|success)
+    action: drop
+  scrape_interval: 15s
+  static_configs:
+  - targets:
+    - 10.1.0.11:9100
+    labels:
+      role: log-insight
+      os: photon
+      instance: arialogs.int.example.internal
+- job_name: aria-loginsight
+  scrape_interval: 30s
+  scrape_timeout: 25s
+  static_configs:
+  - targets:
+    - aria-exporter:9123
+    labels:
+      instance: arialogs.int.example.internal
+- job_name: graylog
+  scrape_interval: 60s
+  static_configs:
+  - targets:
+    - 10.1.0.12:9836
+    labels:
+      instance: graylog-devnet
+- job_name: tak-server
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - 10.1.4.10:9837
+    labels:
+      instance: unifi-takserver
+- job_name: ad-exporter
+  scrape_interval: 60s
+  static_configs:
+  - targets:
+    - 172.18.0.1:9838
+    labels:
+      instance: dc1.int.example.internal
+- job_name: haproxy
+  scrape_interval: 15s
+  static_configs:
+  - targets:
+    - lb01.int.example.internal:8404
+    - lb02.int.example.internal:8404
+    labels:
+      role: load-balancer
+- job_name: lb-node
+  # OP #1067 tune: keep node_systemd_unit_state only for state active|failed (the only states any rule/dashboard reads),
+  # drop node_scrape_collector_{duration_seconds,success} (unused).
+  metric_relabel_configs:
+  - source_labels: [__name__, state]
+    regex: node_systemd_unit_state;(activating|deactivating|inactive)
+    action: drop
+  - source_labels: [__name__]
+    regex: node_scrape_collector_(duration_seconds|success)
+    action: drop
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - lb01.int.example.internal:9100
+    - lb02.int.example.internal:9100
+    labels:
+      role: load-balancer
+      os: ubuntu
+- job_name: cloudflare-tunnel
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - 10.1.0.84:2000
+    labels:
+      host: tunnel1
+  - targets:
+    - 10.1.0.85:2000
+    labels:
+      host: tunnel2
+- job_name: tunnel-node
+  # OP #1067 tune: keep node_systemd_unit_state only for state active|failed (the only states any rule/dashboard reads),
+  # drop node_scrape_collector_{duration_seconds,success} (unused).
+  metric_relabel_configs:
+  - source_labels: [__name__, state]
+    regex: node_systemd_unit_state;(activating|deactivating|inactive)
+    action: drop
+  - source_labels: [__name__]
+    regex: node_scrape_collector_(duration_seconds|success)
+    action: drop
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - 10.1.0.84:9100
+    labels:
+      host: tunnel1
+      role: cloudflare-tunnel
+      os: ubuntu
+  - targets:
+    - 10.1.0.85:9100
+    labels:
+      host: tunnel2
+      role: cloudflare-tunnel
+      os: ubuntu
+- job_name: gb10-ai
+  scrape_interval: 15s
+  static_configs:
+  - targets:
+    - 10.1.2.220:9835
+    labels:
+      node: gb10-1
+      role: lira-tier2-tier3
+  - targets:
+    - 10.1.2.221:9835
+    labels:
+      node: gb10-2
+      role: lira-tier1
+- job_name: ollama-ai
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - 10.1.0.44:9835
+    labels:
+      node: ollama-1
+      role: ollama-l4-openwebui
+- job_name: gb10-node
+  # OP #1067 tune: keep node_systemd_unit_state only for state active|failed (the only states any rule/dashboard reads),
+  # drop node_scrape_collector_{duration_seconds,success} (unused).
+  metric_relabel_configs:
+  - source_labels: [__name__, state]
+    regex: node_systemd_unit_state;(activating|deactivating|inactive)
+    action: drop
+  - source_labels: [__name__]
+    regex: node_scrape_collector_(duration_seconds|success)
+    action: drop
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - 10.1.2.220:9100
+    labels:
+      node: gb10-1
+      role: lira-tier2-tier3
+      os: ubuntu
+  - targets:
+    - 10.1.2.221:9100
+    labels:
+      node: gb10-2
+      role: lira-tier1
+      os: ubuntu
+- job_name: unifipoller
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - 10.1.2.201:9130
+- job_name: ping_icmp
+  metrics_path: /probe
+  scrape_interval: 15s
+  params:
+    module:
+    - icmp
+  file_sd_configs:
+  - files:
+    - /etc/prometheus/icmp_targets.yaml
+  relabel_configs:
+  - source_labels:
+    - __address__
+    regex: (.*);(.*)
+    target_label: instance
+    replacement: $1
+  - source_labels:
+    - __address__
+    regex: (.*);(.*)
+    target_label: humanname
+    replacement: $2
+  - source_labels:
+    - instance
+    target_label: __param_target
+  - target_label: __address__
+    replacement: blackbox-exporter:9115
+- job_name: udm-exporter
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - 10.1.2.201:9877
+    labels:
+      device: UDMPROSE
+      site: home
+- job_name: mssql
+  scrape_interval: 30s
+  scrape_timeout: 25s
+  static_configs:
+  - targets:
+    - 10.1.0.8:9399
+    labels:
+      instance: db.int.example.internal
+      role: sql-server
+- job_name: windows-exporter-db
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - 10.1.0.8:9182
+    labels:
+      instance: db.int.example.internal
+- job_name: rpi-desktop-node
+  # OP #1067 tune: keep node_systemd_unit_state only for state active|failed (the only states any rule/dashboard reads),
+  # drop node_scrape_collector_{duration_seconds,success} (unused).
+  metric_relabel_configs:
+  - source_labels: [__name__, state]
+    regex: node_systemd_unit_state;(activating|deactivating|inactive)
+    action: drop
+  - source_labels: [__name__]
+    regex: node_scrape_collector_(duration_seconds|success)
+    action: drop
+  scrape_interval: 60s
+  scrape_timeout: 20s
+  static_configs:
+  - targets:
+    - 10.1.0.150:9100
+    labels:
+      node: rpi-1
+      cluster: rpi-desktops
+      role: desktop
+  - targets:
+    - 10.1.0.151:9100
+    labels:
+      node: rpi-2
+      cluster: rpi-desktops
+      role: desktop
+  - targets:
+    - 10.1.0.152:9100
+    labels:
+      node: rpi-3
+      cluster: rpi-desktops
+      role: desktop
+  - targets:
+    - 10.1.0.153:9100
+    labels:
+      node: rpi-4
+      cluster: rpi-desktops
+      role: desktop
+  - targets:
+    - 10.1.0.154:9100
+    labels:
+      node: rpi-5
+      cluster: rpi-desktops
+      role: desktop
+  - targets:
+    - 10.1.0.155:9100
+    labels:
+      node: rpi-6
+      cluster: rpi-desktops
+      role: desktop
+  - targets:
+    - 10.1.0.156:9100
+    labels:
+      node: rpi-7
+      cluster: rpi-desktops
+      role: desktop
+- job_name: kafka-ksec-jmx
+  scrape_interval: 15s
+  static_configs:
+  - targets:
+    - ksec1.int.example.internal:9404
+    - ksec2.int.example.internal:9404
+    - ksec3.int.example.internal:9404
+    labels:
+      cluster: jarvis-sec
+- job_name: kafka-ksec-exporter
+  scrape_interval: 30s
+  static_configs:
+  - targets:
+    - ksec2.int.example.internal:9308
+    labels:
+      cluster: jarvis-sec
+- job_name: kafka-ksec-tls
+  metrics_path: /probe
+  scrape_interval: 5m
+  params:
+    module:
+    - tcp_tls_connect
+  static_configs:
+  - targets:
+    - ksec1.int.example.internal:9094
+    - ksec2.int.example.internal:9094
+    - ksec3.int.example.internal:9094
+    labels:
+      cluster: jarvis-sec
+  relabel_configs:
+  - source_labels:
+    - __address__
+    target_label: __param_target
+  - source_labels:
+    - __param_target
+    target_label: instance
+  - target_label: __address__
+    replacement: blackbox-exporter:9115
+- job_name: windows-exporter-bunker
+  static_configs:
+  - targets:
+    - bunker.int.example.internal:9182
+    labels:
+      instance: bunker.int.example.internal
+      os: windows
+      role: backup
+- job_name: keycloak
+  scheme: https
+  metrics_path: /internal/metrics
+  scrape_interval: 30s
+  scrape_timeout: 15s
+  tls_config:
+    ca_file: /etc/prometheus/certs/ca.crt
+    insecure_skip_verify: false
+  static_configs:
+  - targets:
+    - keycloak.int.example.internal:443
+    labels:
+      service: keycloak
+      environment: devnet
+      system_id: '314'
+- job_name: keycloak-node
+  # OP #1067 tune: keep node_systemd_unit_state only for state active|failed (the only states any rule/dashboard reads),
+  # drop node_scrape_collector_{duration_seconds,success} (unused).
+  metric_relabel_configs:
+  - source_labels: [__name__, state]
+    regex: node_systemd_unit_state;(activating|deactivating|inactive)
+    action: drop
+  - source_labels: [__name__]
+    regex: node_scrape_collector_(duration_seconds|success)
+    action: drop
+  scheme: https
+  metrics_path: /internal/node-metrics
+  scrape_interval: 30s
+  scrape_timeout: 15s
+  tls_config:
+    ca_file: /etc/prometheus/certs/ca.crt
+    insecure_skip_verify: false
+  static_configs:
+  - targets:
+    - keycloak.int.example.internal:443
+    labels:
+      service: keycloak
+      environment: devnet
+      system_id: '314'
+# ---------------------------------------------------------------------------------------------------------
+# OP #1067 (2026-11-24): Platform - Chat HA (owui-ha), ollama-1, data lake. Added by agent-mon-cov.
+# ---------------------------------------------------------------------------------------------------------
+- job_name: platform-probes
+  metrics_path: /probe
+  scrape_interval: 30s
+  scrape_timeout: 15s
+  static_configs:
+  - targets: [https://chat.int.example.internal/health]
+    labels: {module: http_2xx, stack: owui-ha, probe: chat-int-vip}
+  - targets: [https://10.1.0.169/health]
+    labels: {module: http_2xx_chat_public, stack: owui-ha, probe: chat-public-vip}
+  - targets: [https://10.1.0.166/health]
+    labels: {module: http_2xx_chat_int, stack: owui-ha, probe: node-nginx, node: owui-a}
+  - targets: [https://10.1.0.167/health]
+    labels: {module: http_2xx_chat_int, stack: owui-ha, probe: node-nginx, node: owui-b}
+  - targets: [https://owui-sidecars.int.example.internal:8443/healthz]
+    labels: {module: http_2xx, stack: ollama, host: ollama-1, probe: sidecar-ingress}
+  - targets: [https://owui-sidecars.int.example.internal:8443/ollama/api/version]
+    labels: {module: http_2xx, stack: ollama, host: ollama-1, probe: sidecar-ollama}
+  - targets: [http://10.1.0.44:11434/api/tags]
+    labels: {module: http_ollama_tags, stack: ollama, host: ollama-1, probe: ollama-api}
+  - targets: [https://lake.int.example.internal:8443/ping]
+    labels: {module: http_2xx, stack: datalake, probe: lake-int}
+  - targets: [https://10.1.0.170:8443/ping]
+    labels: {module: http_2xx_lake_public, stack: datalake, probe: lake-public-lan}
+  relabel_configs:
+  - source_labels: [module]
+    target_label: __param_module
+  - source_labels: [__address__]
+    target_label: __param_target
+  - source_labels: [__param_target]
+    target_label: instance
+  - target_label: __address__
+    replacement: blackbox-exporter:9115
+- job_name: owui-haproxy
+  scrape_interval: 15s
+  static_configs:
+  - targets: [10.1.0.166:8405]
+    labels: {stack: owui-ha, node: owui-a}
+  - targets: [10.1.0.167:8405]
+    labels: {stack: owui-ha, node: owui-b}
+- job_name: owui-db-postgres
+  scrape_interval: 30s
+  scrape_timeout: 20s
+  static_configs:
+  - targets: [10.1.0.168:9187]
+    labels: {stack: owui-ha, node: owui-db}
+- job_name: owui-db-redis
+  scrape_interval: 30s
+  static_configs:
+  - targets: [10.1.0.168:9121]
+    labels: {stack: owui-ha, node: owui-db}
+- job_name: platform-node
+  # OP #1067 tune: keep node_systemd_unit_state only for state active|failed (the only states any rule/dashboard reads),
+  # drop node_scrape_collector_{duration_seconds,success} (unused).
+  metric_relabel_configs:
+  - source_labels: [__name__, state]
+    regex: node_systemd_unit_state;(activating|deactivating|inactive)
+    action: drop
+  - source_labels: [__name__]
+    regex: node_scrape_collector_(duration_seconds|success)
+    action: drop
+  scrape_interval: 30s
+  static_configs:
+  - targets: [ollama-1.int.example.internal:9100]
+    labels: {os: ubuntu, stack: ollama, host: ollama-1}
+  - targets: [wazuh-1.int.example.internal:9100]
+    labels: {os: ubuntu, stack: datalake, host: wazuh-1}
+  - targets: [ksec1.int.example.internal:9100]
+    labels: {os: ubuntu, stack: datalake, host: ksec1, cluster: jarvis-sec}
+  - targets: [ksec2.int.example.internal:9100]
+    labels: {os: ubuntu, stack: datalake, host: ksec2, cluster: jarvis-sec}
+  - targets: [ksec3.int.example.internal:9100]
+    labels: {os: ubuntu, stack: datalake, host: ksec3, cluster: jarvis-sec}
+- job_name: chdl-clickhouse
+  scrape_interval: 30s
+  scrape_timeout: 20s
+  static_configs:
+  - targets: [10.1.0.170:9363]
+    labels: {stack: datalake, node: chdl-1}
+- job_name: wazuh-vector
+  scrape_interval: 30s
+  static_configs:
+  - targets: [10.1.0.160:9598]
+    labels: {stack: datalake, node: wazuh-1}
+alerting:
+  alertmanagers:
+  - path_prefix: /alerts
+    static_configs:
+    - targets:
+      - alertmanager:9093

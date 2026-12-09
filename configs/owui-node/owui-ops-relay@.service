@@ -1,0 +1,29 @@
+# /etc/systemd/system/owui-ops-relay@.service  (owui-a AND owui-b)  OP #1055 v2 - one instance per connection
+[Unit]
+Description=Open WebUI Systems Admin broker relay (one request)
+CollectMode=inactive-or-failed
+
+[Service]
+User=owui-ops-relay
+Group=owui-ops-relay
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+ExecStart=/usr/bin/ssh -T -F /dev/null \
+  -i /var/lib/owui-ops-relay/.ssh/id_ecdsa -o IdentitiesOnly=yes -o BatchMode=yes \
+  -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/owui-ops-relay/.ssh/known_hosts \
+  -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+  -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no \
+  owui-ops-relay@10.1.0.44
+RuntimeMaxSec=90
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+CapabilityBoundingSet=
+ReadOnlyPaths=/var/lib/owui-ops-relay

@@ -1,0 +1,8 @@
+[Unit]
+Description=Ship ClickHouse query_log to Graylog via syslog (OP #1065)
+After=clickhouse-server.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lake-querylog-ship.sh
+Nice=10

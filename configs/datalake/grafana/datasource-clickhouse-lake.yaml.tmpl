@@ -1,0 +1,27 @@
+# OP #1065 - provisioning equivalent of the "ClickHouse Lake" datasource as built live on DevNet Grafana (.202.80) 2026-11-24.
+# The live datasource was created through the API (not this file). Use this only for a rebuild; render the two
+# placeholders at deploy time from Vault, never commit the rendered file.
+#   GRAFANA_RO_PASSWORD  <- Vault creds/apps/clickhouse/chdl-1 field grafana_ro
+#   INT_CL_CA_PEM        <- int-EXAMPLE-CA certificate (public; sha256 8A:8C:AC:AA:...:1E:67:E9), indented under tlsCACert
+apiVersion: 1
+datasources:
+  - name: ClickHouse Lake
+    uid: clickhouse-lake
+    type: grafana-clickhouse-datasource
+    access: proxy
+    editable: false
+    jsonData:
+      host: lake.int.example.internal
+      port: 9440
+      protocol: native
+      secure: true
+      username: grafana_ro
+      defaultDatabase: siem
+      tlsSkipVerify: false
+      tlsAuthWithCACert: true
+      dialTimeout: "10"
+      queryTimeout: "25"   # plugin sends this as max_execution_time; grafana_limits caps it at 30 (MAX 30)
+    secureJsonData:
+      password: GRAFANA_RO_PASSWORD
+      tlsCACert: |
+        INT_CL_CA_PEM

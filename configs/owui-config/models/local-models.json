@@ -1,0 +1,846 @@
+{
+  "_note": "Exported read-only from the live Postgres config of Open WebUI v0.13.4 (owui-db .168) on 2026-11-24 for OP #1074. Secrets replaced by <secret: vault-path#field>; never commit a filled copy. Local (Ollama) model rows only, plus arena-model.",
+  "models": [
+    {
+      "id": "arena-model",
+      "name": "Arena Model",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": null,
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": null,
+        "knowledge": null,
+        "voice": null,
+        "voice_avatar": null
+      },
+      "access_grants": []
+    },
+    {
+      "id": "deepseek-coder-v2:16b",
+      "name": "deepseek-coder-v2:16b",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": "/api/v1/files/46d5f151-4985-4e64-8e2e-301ad02aab81/content",
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "usage": false,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "voice": null,
+        "voice_avatar": null
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "devstral:latest",
+      "name": "devstral:latest",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "video_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "server:mcp:jarvis",
+          "server:mcp:cortex",
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:grafana",
+          "server:mcp:openproject"
+        ]
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "gemma4:e4b",
+      "name": "gemma4:e4b",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": " Compact 2 billion and 4 billion parameter models built for smartphones, browsers, and edge hardware like Raspberry Pi. Support text, image, and native audio input.",
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "server:mcp:jarvis",
+          "server:mcp:cortex",
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:grafana",
+          "server:mcp:openproject",
+          "server:burp",
+          "server:mcp:cloudflare_docs",
+          "server:mcp:cloudflare",
+          "server:mcp:home-assistant",
+          "server:mcp:cortex-1",
+          "server:mcp:jarvis-mcp"
+        ]
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "gpt-oss:120b",
+      "name": "gpt-oss:120b",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {
+        "num_ctx": 128000,
+        "keep_alive": "-1"
+      },
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "server:mcp:jarvis",
+          "server:mcp:cortex",
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:grafana",
+          "server:mcp:openproject"
+        ]
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "hf.co/mlasli/Nemotron-3.5-Lightning-30B-A3B-Heretic-Uncensored-Q8_0-GGUF:latest",
+      "name": "hf.co/mlasli/Nemotron-3.5-Lightning-30B-A3B-Heretic-Uncensored-Q8_0-GGUF:latest",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "video_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "systems_admin_ssh",
+          "graylog_jars",
+          "server:burp",
+          "server:wazuh",
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:openproject",
+          "server:mcp:grafana",
+          "server:mcp:cloudflare_docs",
+          "server:mcp:cloudflare",
+          "server:mcp:ghidra",
+          "server:mcp:jadx",
+          "server:mcp:jarvis-mcp",
+          "server:mcp:cortex-1"
+        ]
+      },
+      "access_grants": []
+    },
+    {
+      "id": "llama3.2:3b",
+      "name": "llama3.2:3b",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "server:mcp:jarvis",
+          "server:mcp:cortex",
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:grafana",
+          "server:mcp:openproject"
+        ]
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "llama4:scout",
+      "name": "llama4:scout",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": "WARNING: llama4:scout is 67 GB on GB10-1 (.220). Chatting with it can evict production CORTEX's nemotron models from GPU memory and slow CORTEX down. Prefer another model unless you need Scout.",
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "server:mcp:jarvis",
+          "server:mcp:cortex",
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:grafana",
+          "server:mcp:openproject"
+        ]
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "mattcapalbo1432/qwen38-obliterated-cyber:latest",
+      "name": "mattcapalbo1432/qwen38-obliterated-cyber:latest",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "usage": false,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:openproject",
+          "server:mcp:grafana",
+          "server:mcp:cloudflare_docs",
+          "server:mcp:cloudflare",
+          "server:mcp:home-assistant",
+          "server:mcp:bolt",
+          "server:mcp:cortex-1",
+          "server:mcp:jarvis-mcp"
+        ]
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "muse-glimmer:30b",
+      "name": "muse-glimmer:30b",
+      "base_model_id": null,
+      "is_active": false,
+      "params": {
+        "num_ctx": 131072,
+        "keep_alive": -1
+      },
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "server:mcp:jarvis",
+          "server:mcp:cortex",
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:grafana",
+          "server:mcp:openproject",
+          "server:burp",
+          "server:mcp:cloudflare_docs",
+          "server:mcp:cloudflare",
+          "server:mcp:home-assistant",
+          "server:mcp:cortex-1",
+          "server:mcp:jarvis-mcp"
+        ]
+      },
+      "access_grants": []
+    },
+    {
+      "id": "nemotron-3.5-bolt:latest",
+      "name": "nemotron-3.5-bolt:latest",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {
+        "num_ctx": 256512,
+        "keep_alive": "-1"
+      },
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": "/api/v1/files/89c6f8a1-372e-46bf-9fd0-b84e8cb2f2fd/content",
+        "description": "Bolt runs everyday agentic tasks on laptops, balancing speed and intelligence needed to handle multistep reasoning, tool calling, and web browsing.",
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "video_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "server:mcp:jarvis",
+          "server:mcp:cortex",
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:grafana",
+          "server:mcp:openproject",
+          "server:burp",
+          "server:mcp:cloudflare_docs",
+          "server:mcp:cloudflare",
+          "server:mcp:home-assistant",
+          "server:mcp:cortex-1",
+          "server:mcp:jarvis-mcp",
+          "server:mcp:ghidra",
+          "server:mcp:jadx",
+          "systems_admin_ssh",
+          "graylog_jars",
+          "server:wazuh"
+        ]
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "nemotron-3.5-lightning-uncensored:30b-q8-luna",
+      "name": "nemotron-3.5-lightning-uncensored:30b-q8-luna",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "video_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "systems_admin_ssh",
+          "graylog_jars",
+          "server:burp",
+          "server:wazuh",
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:openproject",
+          "server:mcp:grafana",
+          "server:mcp:cloudflare_docs",
+          "server:mcp:cloudflare",
+          "server:mcp:ghidra",
+          "server:mcp:jadx",
+          "server:mcp:cortex-1",
+          "server:mcp:jarvis-mcp"
+        ]
+      },
+      "access_grants": []
+    },
+    {
+      "id": "nemotron-3.5-lightning:30b",
+      "name": "nemotron-3.5-lightning:30b",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {
+        "num_ctx": 256512,
+        "keep_alive": "-1"
+      },
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": "Lightning is built to deliver the highest efficiency for specialized tasks of always-on agents.",
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "server:mcp:jarvis",
+          "server:mcp:cortex",
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:grafana",
+          "server:mcp:openproject",
+          "server:burp",
+          "server:mcp:cloudflare_docs",
+          "server:mcp:cloudflare",
+          "server:mcp:home-assistant",
+          "server:mcp:cortex-1",
+          "server:mcp:jarvis-mcp"
+        ]
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "nomic-embed-text:latest",
+      "name": "nomic-embed-text:latest",
+      "base_model_id": null,
+      "is_active": false,
+      "params": {},
+      "meta": {
+        "profile_image_url": null,
+        "background_image_url": null,
+        "description": "HIDDEN: embedding model, cannot chat",
+        "i18n": null,
+        "capabilities": null,
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null
+      },
+      "access_grants": []
+    },
+    {
+      "id": "qwen3-coder:30b",
+      "name": "qwen3-coder:30b",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "server:mcp:jarvis",
+          "server:mcp:cortex",
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:grafana",
+          "server:mcp:openproject"
+        ]
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "qwen3.8:latest",
+      "name": "qwen3.8:latest",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:openproject",
+          "server:mcp:grafana",
+          "server:mcp:cloudflare_docs",
+          "server:mcp:cloudflare",
+          "server:mcp:home-assistant",
+          "server:mcp:bolt",
+          "server:mcp:cortex-1",
+          "server:mcp:jarvis-mcp"
+        ]
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "qwen3:4b-instruct",
+      "name": "qwen3:4b-instruct",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null,
+        "toolIds": [
+          "server:mcp:jarvis",
+          "server:mcp:cortex",
+          "server:mcp:gitlab",
+          "server:mcp:sonarqube",
+          "server:mcp:graylog",
+          "server:mcp:grafana",
+          "server:mcp:openproject"
+        ]
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "rinibr20/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF:latest",
+      "name": "rinibr20/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF:latest",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    },
+    {
+      "id": "tranhuythang9999/deepseek-v4-pro-9b-heretic:q6k",
+      "name": "tranhuythang9999/deepseek-v4-pro-9b-heretic:q6k",
+      "base_model_id": null,
+      "is_active": true,
+      "params": {},
+      "meta": {
+        "profile_image_url": "(default image; not exported)",
+        "background_image_url": null,
+        "description": null,
+        "i18n": null,
+        "capabilities": {
+          "file_context": true,
+          "vision": true,
+          "file_upload": true,
+          "web_search": true,
+          "image_generation": true,
+          "code_interpreter": true,
+          "terminal": true,
+          "citations": true,
+          "status_updates": true,
+          "memory": true,
+          "builtin_tools": true
+        },
+        "knowledge": null,
+        "subagents": null,
+        "voice": null,
+        "voice_avatar": null
+      },
+      "access_grants": [
+        {
+          "principal_type": "user",
+          "principal_id": "*",
+          "permission": "read"
+        }
+      ]
+    }
+  ]
+}

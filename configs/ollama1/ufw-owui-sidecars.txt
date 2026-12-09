@@ -1,0 +1,11 @@
+# ollama-1 (10.1.0.44) ufw additions  OP #1055 APPLIED 2026-11-24 (Phase 2, Kimi, session labadmin-6c) - ufw rules [9] and [10] on .44
+# Layer 2 of 2 for the sidecar ingress (layer 1 = nginx allow/deny). Placeholders replaced.
+ufw allow from 10.1.0.166 to any port 8443 proto tcp comment 'owui-a -> sidecar ingress (#1055)'
+ufw allow from 10.1.0.167 to any port 8443 proto tcp comment 'owui-b -> sidecar ingress (#1055)'
+
+# ops-broker relay: owui-a/b SSH to .44:22 as owui-ops-relay. Port 22 is already open to Anywhere (rule 1),
+# so no new rule is REQUIRED; the from= on each key restricts the source.
+
+# Optional later tightening (James's call, NOT part of the move): 11434 is open to 10.1.5.0/16 and
+# 10.0.0.0/8 today. Once Open WebUI reaches Ollama via /ollama/ on 8443, list the other real 11434
+# consumers before narrowing; they were not inventoried in this pass.

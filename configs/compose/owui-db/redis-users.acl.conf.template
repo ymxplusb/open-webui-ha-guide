@@ -1,0 +1,4 @@
+# OP #1096 - persistent redis_exporter ACL user (loaded via --include; default user still uses requirepass).
+# Password is the SHA-256 of /srv/owui-monitor/redis_exporter.acl.pass (no plaintext here).
+# Install as /srv/owui-db/redis-users.acl.conf, owner 999:999, mode 0600 (guide step 61.3 renders the hash on the host).
+user redis_exporter on #<sha256 hex of redis_monitor_password> resetkeys resetchannels -@all +info +ping +config|get +slowlog|get +slowlog|len +latency|latest +latency|histogram +client|setname +client|info +cluster|info +dbsize +select +memory|stats

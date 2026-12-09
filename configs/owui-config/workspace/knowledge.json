@@ -1,0 +1,34 @@
+{
+  "_note": "Exported read-only from the live Postgres config of Open WebUI v0.13.4 (owui-db .168) on 2026-11-24 for OP #1074. Secrets replaced by <secret: vault-path#field>; never commit a filled copy. Files must be re-uploaded (Workspace > Knowledge > the base > +).",
+  "knowledge": [
+    {
+      "id": "6ed4ec4e-749b-46c3-b84c-853fbcd88b6d",
+      "user_id": "c6b3f143-0183-45cb-934f-4ae3814a0bdc",
+      "name": "Open WebUI Operations Runbook",
+      "description": "Standalone ollama1 deployment runbook covering the v0.13.4 upgrade, Systems Admin SSH and file workspace, JAR inventory, and MCP connections.",
+      "meta": null,
+      "created_at": 1795321735,
+      "updated_at": 1795321735,
+      "data": null
+    }
+  ],
+  "files": [
+    {
+      "knowledge_id": "6ed4ec4e-749b-46c3-b84c-853fbcd88b6d",
+      "filename": "open-webui-configuration-runbook.html",
+      "size": "55328",
+      "ctype": "text/html"
+    }
+  ],
+  "grants": [
+    {
+      "id": "c78c20da-9089-4d0f-81b5-c0dc688baf72",
+      "resource_type": "knowledge",
+      "resource_id": "6ed4ec4e-749b-46c3-b84c-853fbcd88b6d",
+      "principal_type": "user",
+      "principal_id": "<OWUI_OIDC_APP_ID>",
+      "permission": "read",
+      "created_at": 1795321735
+    }
+  ]
+}

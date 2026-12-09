@@ -1,0 +1,48 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "metric",
+  "sample_id",
+  "site",
+  "source_job",
+  "target",
+  "time",
+  "unit",
+  "value"
+ ],
+ "properties": {
+  "sample_id": {
+   "type": "string",
+   "minLength": 1
+  },
+  "time": {
+   "type": "string",
+   "minLength": 10
+  },
+  "site": {
+   "type": "string",
+   "minLength": 1
+  },
+  "target": {
+   "type": "string",
+   "minLength": 1
+  },
+  "metric": {
+   "type": "string",
+   "minLength": 1
+  },
+  "value": {
+   "type": "number"
+  },
+  "unit": {
+   "type": "string",
+   "minLength": 1
+  },
+  "source_job": {
+   "type": "string",
+   "minLength": 1
+  }
+ }
+}

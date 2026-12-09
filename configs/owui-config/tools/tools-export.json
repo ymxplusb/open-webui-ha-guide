@@ -1,0 +1,266 @@
+[
+  {
+    "id": "graylog_jars",
+    "user_id": "<OWUI_OIDC_APP_ID>",
+    "name": "Graylog jar inventory",
+    "content": "import hashlib\nimport os\nimport time\nimport zipfile\nfrom typing import Any, Dict, List, Optional\n\nBASE = \"/srv/reverse-engineering/samples/graylog\"\n\n\nclass Tools:\n    def list_dir(self, path: str = BASE, recursive: bool = False) -> Dict[str, Any]:\n        \"\"\"List files under a directory with size, mtime and sha256. Read-only.\n\n        Args:\n            path: Directory to list. Defaults to the graylog samples dir.\n            recursive: Descend into subdirectories.\n        \"\"\"\n        files: List[Dict[str, Any]] = []\n        if not os.path.isdir(path):\n            return {\"error\": f\"not a directory: {path}\", \"exists\": os.path.exists(path)}\n        for root, dirs, names in os.walk(path if recursive else path):\n            if not recursive:\n                dirs[:] = []\n            for n in sorted(names):\n                p = os.path.join(root, n)\n                try:\n                    st = os.stat(p)\n                except OSError as e:\n                    files.append({\"path\": p, \"error\": str(e)})\n                    continue\n                entry: Dict[str, Any] = {\n                    \"path\": p,\n                    \"size\": st.st_size,\n                    \"mtime\": time.strftime(\"%Y-%m-%d %H:%M UTC\", time.gmtime(st.st_mtime)),\n                }\n                h = hashlib.sha256()\n                with open(p, \"rb\") as f:\n                    for chunk in iter(lambda: f.read(1 << 20), b\"\"):\n                        h.update(chunk)\n                entry[\"sha256\"] = h.hexdigest()\n                files.append(entry)\n        return {\"root\": path, \"count\": len(files), \"files\": files}\n\n    def jar_inventory(self, path: str = '/app/backend/data/jar-samples/graylog-plugin-enterprise-7.2.2.jar', max_entry_names: int = 300) -> Dict[str, Any]:\n        \"\"\"Summarise a jar/zip: total entries, top packages, notable files.\n\n        Args:\n            path: Container path to the JAR. Defaults to the local Graylog Enterprise 7.2.2 copy.\n            max_entry_names: Cap on sample class names returned.\n        \"\"\"\n        if path == '/srv/reverse-engineering/samples/graylog-plugin-enterprise-7.2.2.jar':\n            path = '/app/backend/data/jar-samples/graylog-plugin-enterprise-7.2.2.jar'\n        with zipfile.ZipFile(path) as z:\n            names = z.namelist()\n            packages: Dict[str, int] = {}\n            for n in names:\n                if n.endswith(\".class\"):\n                    pkg = \"/\".join(n.split(\"/\")[:-2])\n                    packages[pkg] = packages.get(pkg, 0) + 1\n            top = sorted((v, k) for k, v in packages.items())\n            top_pkg = [k for v, k in top[-40:]][::-1]\n            notable = [n for n in names if not n.endswith(\".class\")][:200]\n            license_classes = [n for n in names if \"license\" in n.lower()][:200]\n            sample = [n for n in names if n.endswith(\".class\")][:max_entry_names]\n            manifest = \"\"\n            try:\n                with z.open(\"META-INF/MANIFEST.MF\") as m:\n                    manifest = m.read(8192).decode(\"utf-8\", \"replace\")\n            except KeyError:\n                pass\n            return {\n                \"path\": path,\n                \"total_entries\": len(names),\n                \"class_count\": sum(1 for n in names if n.endswith(\".class\")),\n                \"top_packages\": top_pkg,\n                \"notable_files\": notable,\n                \"license_related\": license_classes,\n                \"manifest\": manifest,\n                \"sample_classes\": sample,\n            }\n\n    def read_entry(self, path: str, entry: str, max_bytes: int = 65536) -> str:\n        \"\"\"Read a text entry inside a jar (MANIFEST.MF, plugin descriptors, etc.).\n\n        Args:\n            path: Jar path.\n            entry: Entry name inside the jar.\n            max_bytes: Cap on bytes returned.\n        \"\"\"\n        with zipfile.ZipFile(path) as z:\n            with z.open(entry) as e:\n                return e.read(max_bytes).decode(\"utf-8\", \"replace\")\n",
+    "specs": [
+      {
+        "name": "jar_inventory",
+        "description": "Summarise a jar/zip: total entries, top packages, notable files.\n\nArgs:\npath: Container path to the JAR. Defaults to the local Graylog Enterprise 7.2.2 copy.\nmax_entry_names: Cap on sample class names returned.",
+        "parameters": {
+          "properties": {
+            "path": {
+              "default": "/app/backend/data/jar-samples/graylog-plugin-enterprise-7.2.2.jar",
+              "type": "string"
+            },
+            "max_entry_names": {
+              "default": 300,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        }
+      },
+      {
+        "name": "list_dir",
+        "description": "List files under a directory with size, mtime and sha256. Read-only.\n\nArgs:\npath: Directory to list. Defaults to the graylog samples dir.\nrecursive: Descend into subdirectories.",
+        "parameters": {
+          "properties": {
+            "path": {
+              "default": "/srv/reverse-engineering/samples/graylog",
+              "type": "string"
+            },
+            "recursive": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        }
+      },
+      {
+        "name": "read_entry",
+        "description": "Read a text entry inside a jar (MANIFEST.MF, plugin descriptors, etc.).\n\nArgs:\npath: Jar path.\nentry: Entry name inside the jar.\nmax_bytes: Cap on bytes returned.",
+        "parameters": {
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "entry": {
+              "type": "string"
+            },
+            "max_bytes": {
+              "default": 65536,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "path",
+            "entry"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "meta": {
+      "i18n": null,
+      "description": "Read-only inventory of Graylog jar files under /srv/reverse-engineering/samples/graylog: list files with size/hash and list jar contents (packages, manifests, license classes).",
+      "manifest": {},
+      "has_user_valves": false
+    },
+    "valves": null,
+    "updated_at": 1795293528,
+    "created_at": 1795060163,
+    "is_active": true
+  },
+  {
+    "id": "systems_admin_ssh",
+    "user_id": "c6b3f143-0183-45cb-934f-4ae3814a0bdc",
+    "name": "Systems Admin (SSH)",
+    "content": "\"\"\"title: Systems Admin\ndescription: SSH diagnostics for ollama1, SonarQube, and Graylog. Staged file transfer is available on ollama1.\n\"\"\"\nimport json\nimport socket\n\nSOCKET = \"/app/backend/data/ops-socket/broker.sock\"\n\ndef request(action, host, **args):\n    try:\n        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:\n            client.settimeout(50)\n            client.connect(SOCKET)\n            client.sendall((json.dumps({\"action\": action, \"host\": host, **args}) + \"\\n\").encode())\n            with client.makefile(\"rb\") as response:\n                return json.loads(response.readline(131072))\n    except (OSError, ValueError) as error:\n        return {\"error\": str(error)}\n\nclass Tools:\n    def ssh_list_directory(self, path: str = \"/srv/openwebui-workspace/incoming\", host: str = \"ollama1\") -> dict:\n        \"\"\"List dir. Graylog: /opt,/usr,/var. Sonar: /opt/sonarqube/logs. Local: workspace,/var/log.\"\"\"\n        return request(\"list\", host, path=path)\n\n    def ssh_run_diagnostic(self, check: str, host: str = \"ollama1\") -> dict:\n        \"\"\"Run uptime, disk, memory, or processes on ollama1. SonarQube supports uptime. On graylog.int.example.internal use uptime or health, which checks the Graylog HTTPS readiness endpoint.\"\"\"\n        return request(\"diagnostic\", host, check=check)\n\n    def ssh_service_status(self, service: str, host: str = \"ollama1\") -> dict:\n        \"\"\"Check service status. Use service=graylog-server and host=graylog.int.example.internal for Graylog, or service=sonarqube and host=sonar.int.example.internal for SonarQube. On ollama1 use ollama, open-webui, jadx-headless-mcp, ghidra-headless-mcp, nginx, or ssh.\"\"\"\n        return request(\"status\", host, service=service)\n\n    def ssh_read_logs(self, service: str, lines: int = 25, host: str = \"ollama1\") -> dict:\n        \"\"\"Read up to 100 service journal lines. Graylog: graylog-server. SonarQube: sonarqube.\"\"\"\n        return request(\"logs\", host, service=service, lines=lines)\n\n    def ssh_read_remote_text(self, path: str, host: str = \"graylog.int.example.internal\") -> dict:\n        \"\"\"Open approved UTF-8 files on Graylog, up to 16 KiB. Package docs, selected /opt docs, and server.log.\"\"\"\n        return request(\"read_remote_text\", host, path=path)\n\n    def ssh_read_application_logs(self, lines: int = 25, host: str = \"graylog.int.example.internal\") -> dict:\n        \"\"\"Read the last lines of Graylog server.log. Up to 100 lines from its last 32 KiB. Graylog only.\"\"\"\n        return request(\"application_logs\", host, lines=lines)\n\n    def workspace_read_text(self, filename: str, host: str = \"ollama1\") -> dict:\n        \"\"\"Read a UTF-8 text file from /srv/openwebui-workspace/incoming by filename, up to 16 KiB.\"\"\"\n        return request(\"read_text\", host, filename=filename)\n\n    def scp_upload_from_workspace(self, filename: str, host: str = \"ollama1\") -> dict:\n        \"\"\"Copy a named file from workspace incoming to the host's isolated staging directory. Maximum 16 MiB.\"\"\"\n        return request(\"push\", host, filename=filename)\n\n    def scp_download_to_workspace(self, filename: str, host: str = \"ollama1\") -> dict:\n        \"\"\"Copy a named staged file from the host to workspace outgoing. Existing outgoing files are preserved. Maximum 16 MiB.\"\"\"\n        return request(\"pull\", host, filename=filename)\n",
+    "specs": [
+      {
+        "name": "scp_download_to_workspace",
+        "description": "Copy a named staged file from the host to workspace outgoing. Existing outgoing files are preserved. Maximum 16 MiB.",
+        "parameters": {
+          "properties": {
+            "filename": {
+              "type": "string"
+            },
+            "host": {
+              "default": "ollama1",
+              "type": "string"
+            }
+          },
+          "required": [
+            "filename"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "scp_upload_from_workspace",
+        "description": "Copy a named file from workspace incoming to the host's isolated staging directory. Maximum 16 MiB.",
+        "parameters": {
+          "properties": {
+            "filename": {
+              "type": "string"
+            },
+            "host": {
+              "default": "ollama1",
+              "type": "string"
+            }
+          },
+          "required": [
+            "filename"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "ssh_list_directory",
+        "description": "List dir. Graylog: /opt,/usr,/var. Sonar: /opt/sonarqube/logs. Local: workspace,/var/log.",
+        "parameters": {
+          "properties": {
+            "path": {
+              "default": "/srv/openwebui-workspace/incoming",
+              "type": "string"
+            },
+            "host": {
+              "default": "ollama1",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      },
+      {
+        "name": "ssh_read_application_logs",
+        "description": "Read the last lines of Graylog server.log. Up to 100 lines from its last 32 KiB. Graylog only.",
+        "parameters": {
+          "properties": {
+            "lines": {
+              "default": 25,
+              "type": "integer"
+            },
+            "host": {
+              "default": "graylog.int.example.internal",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      },
+      {
+        "name": "ssh_read_logs",
+        "description": "Read up to 100 service journal lines. Graylog: graylog-server. SonarQube: sonarqube.",
+        "parameters": {
+          "properties": {
+            "service": {
+              "type": "string"
+            },
+            "lines": {
+              "default": 25,
+              "type": "integer"
+            },
+            "host": {
+              "default": "ollama1",
+              "type": "string"
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "ssh_read_remote_text",
+        "description": "Open approved UTF-8 files on Graylog, up to 16 KiB. Package docs, selected /opt docs, and server.log.",
+        "parameters": {
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "host": {
+              "default": "graylog.int.example.internal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "ssh_run_diagnostic",
+        "description": "Run uptime, disk, memory, or processes on ollama1. SonarQube supports uptime. On graylog.int.example.internal use uptime or health, which checks the Graylog HTTPS readiness endpoint.",
+        "parameters": {
+          "properties": {
+            "check": {
+              "type": "string"
+            },
+            "host": {
+              "default": "ollama1",
+              "type": "string"
+            }
+          },
+          "required": [
+            "check"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "ssh_service_status",
+        "description": "Check service status. Use service=graylog-server and host=graylog.int.example.internal for Graylog, or service=sonarqube and host=sonar.int.example.internal for SonarQube. On ollama1 use ollama, open-webui, jadx-headless-mcp, ghidra-headless-mcp, nginx, or ssh.",
+        "parameters": {
+          "properties": {
+            "service": {
+              "type": "string"
+            },
+            "host": {
+              "default": "ollama1",
+              "type": "string"
+            }
+          },
+          "required": [
+            "service"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "name": "workspace_read_text",
+        "description": "Read a UTF-8 text file from /srv/openwebui-workspace/incoming by filename, up to 16 KiB.",
+        "parameters": {
+          "properties": {
+            "filename": {
+              "type": "string"
+            },
+            "host": {
+              "default": "ollama1",
+              "type": "string"
+            }
+          },
+          "required": [
+            "filename"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "meta": {
+      "i18n": null,
+      "description": "Private read-only Graylog and SonarQube SSH diagnostics, plus ollama1 diagnostics, workspace text, and staged SCP.",
+      "manifest": {},
+      "has_user_valves": false
+    },
+    "valves": null,
+    "updated_at": 1795336357,
+    "created_at": 1795303799,
+    "is_active": true
+  }
+]

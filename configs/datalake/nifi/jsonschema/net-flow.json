@@ -1,0 +1,67 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "bytes",
+  "collector",
+  "dst_ip",
+  "dst_port",
+  "event_id",
+  "packets",
+  "protocol",
+  "raw",
+  "site",
+  "src_ip",
+  "src_port",
+  "time"
+ ],
+ "properties": {
+  "event_id": {
+   "type": "string",
+   "minLength": 1
+  },
+  "time": {
+   "type": "string",
+   "minLength": 10
+  },
+  "site": {
+   "type": "string",
+   "minLength": 1
+  },
+  "src_ip": {
+   "type": "string"
+  },
+  "dst_ip": {
+   "type": "string"
+  },
+  "src_port": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 65535
+  },
+  "dst_port": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 65535
+  },
+  "protocol": {
+   "type": "string"
+  },
+  "bytes": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "packets": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "collector": {
+   "type": "string",
+   "minLength": 1
+  },
+  "raw": {
+   "type": "object"
+  }
+ }
+}

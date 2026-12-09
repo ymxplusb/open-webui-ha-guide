@@ -1,0 +1,9 @@
+[
+  {"operation":"shift","spec":{"*":"raw.&"}},
+  {"operation":"shift","spec":{"raw":{"@":"raw","timestamp":"time","source":"actor","src_ip":"src_ip","dst_ip":"dst_ip","rule_id":"rule_id",
+    "stream":"stream","event_id":"event_id","site":"site",
+    "level":{"0|1|2":{"#5":"severity_id"},"3":{"#4":"severity_id"},"4":{"#3":"severity_id"},"5":{"#2":"severity_id"},"6|7":{"#1":"severity_id"}}}}},
+  {"operation":"default","spec":{"source":"graylog_security","class_uid":0,"category_uid":0,"product":"Graylog",
+    "src_ip":"","dst_ip":"","rule_id":"","actor":"","site":"example","severity_id":0}},
+  {"operation":"modify-overwrite-beta","spec":{"severity_id":"=toInteger","actor":"=toString","src_ip":"=toString","dst_ip":"=toString","rule_id":"=toString"}}
+]

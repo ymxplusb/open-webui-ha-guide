@@ -1,0 +1,18 @@
+{
+  "_note": "Exported read-only from the live Postgres config of Open WebUI v0.13.4 (owui-db .168) on 2026-11-24 for OP #1074. Secrets replaced by <secret: vault-path#field>; never commit a filled copy.",
+  "code_execution.enable": true,
+  "code_execution.engine": "pyodide",
+  "code_execution.jupyter.auth": "",
+  "code_execution.jupyter.auth_password": "",
+  "code_execution.jupyter.auth_token": "",
+  "code_execution.jupyter.timeout": 60,
+  "code_execution.jupyter.url": "",
+  "code_interpreter.enable": true,
+  "code_interpreter.engine": "pyodide",
+  "code_interpreter.jupyter.auth": "",
+  "code_interpreter.jupyter.auth_password": "",
+  "code_interpreter.jupyter.auth_token": "",
+  "code_interpreter.jupyter.timeout": 60,
+  "code_interpreter.jupyter.url": "",
+  "code_interpreter.prompt_template": ""
+}

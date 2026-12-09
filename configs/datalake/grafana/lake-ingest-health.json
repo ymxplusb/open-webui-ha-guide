@@ -1,0 +1,571 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "description": "Ingest throughput, lag, parts/merges, disk and query errors for the ClickHouse data lake.",
+  "editable": true,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "asDropdown": true,
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [
+        "data-lake"
+      ],
+      "title": "Data Lake",
+      "type": "dashboards"
+    }
+  ],
+  "panels": [
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "siem uses ingested_at (arrival time); net.flows and unpoller_samples have no ingest column, so they are bucketed by event time.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "legend": {
+          "calcs": [
+            "sum"
+          ],
+          "displayMode": "table",
+          "placement": "right"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "pluginVersion": "4.23.4",
+          "queryType": "timeseries",
+          "rawSql": "SELECT toStartOfTenMinutes(ingested_at) AS t, 'siem.ocsf_events' AS tbl, count() AS rows FROM siem.ocsf_events WHERE $__timeFilter(ingested_at) GROUP BY t\nUNION ALL\nSELECT toStartOfTenMinutes(time) AS t, 'net.flows' AS tbl, count() AS rows FROM net.flows WHERE $__timeFilter(time) GROUP BY t\nUNION ALL\nSELECT toStartOfTenMinutes(time) AS t, 'metrics.unpoller_samples' AS tbl, count() AS rows FROM metrics.unpoller_samples WHERE $__timeFilter(time) GROUP BY t\nORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "title": "Rows ingested per table per 10 min",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "Looks back 24 h regardless of the time picker. Empty lag = no rows in 24 h.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "lag_s"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 900
+                    },
+                    {
+                      "color": "red",
+                      "value": 3600
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "id": 2,
+      "options": {},
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT 'siem.ocsf_events' AS tbl, count() AS rows_24h, if(count() = 0, NULL, max(time)) AS newest_event, if(count() = 0, NULL, dateDiff('second', max(time), now64(3))) AS lag_s FROM siem.ocsf_events WHERE time > now() - INTERVAL 1 DAY UNION ALL SELECT 'net.flows' AS tbl, count() AS rows_24h, if(count() = 0, NULL, max(time)) AS newest_event, if(count() = 0, NULL, dateDiff('second', max(time), now64(3))) AS lag_s FROM net.flows WHERE time > now() - INTERVAL 1 DAY UNION ALL SELECT 'metrics.unpoller_samples' AS tbl, count() AS rows_24h, if(count() = 0, NULL, max(time)) AS newest_event, if(count() = 0, NULL, dateDiff('second', max(time), now64(3))) AS lag_s FROM metrics.unpoller_samples WHERE time > now() - INTERVAL 1 DAY ORDER BY tbl",
+          "refId": "A"
+        }
+      ],
+      "title": "Newest event per table (lag)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^(used|total)$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "used_ratio"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "basic",
+                  "type": "gauge"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.75
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "id": 3,
+      "options": {},
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT name, path, type, total_space - free_space AS used, total_space AS total,\n       if(total_space = 0, NULL, (total_space - free_space) / total_space) AS used_ratio\nFROM system.disks ORDER BY name",
+          "refId": "A"
+        }
+      ],
+      "title": "Disks",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^(on_disk|uncompressed)$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "active_parts"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 300
+                    },
+                    {
+                      "color": "red",
+                      "value": 1000
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 15
+      },
+      "id": 4,
+      "options": {},
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT concat(database, '.', table) AS tbl, count() AS active_parts, max(level) AS max_level, sum(rows) AS rows,\n       sum(bytes_on_disk) AS on_disk, sum(data_uncompressed_bytes) AS uncompressed, max(modification_time) AS last_part\nFROM system.parts WHERE active AND database IN ('siem', 'net', 'metrics') GROUP BY tbl ORDER BY on_disk DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Active parts per table",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "size"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "progress"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 15
+      },
+      "id": 5,
+      "options": {},
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT concat(database, '.', table) AS tbl, round(elapsed, 1) AS elapsed_s, round(progress, 3) AS progress,\n       num_parts, total_size_bytes_compressed AS size, merge_type\nFROM system.merges WHERE database IN ('siem', 'net', 'metrics') ORDER BY elapsed DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Merges in progress",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 23
+      },
+      "id": 6,
+      "options": {
+        "legend": {
+          "calcs": [
+            "sum"
+          ],
+          "displayMode": "table",
+          "placement": "right"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "pluginVersion": "4.23.4",
+          "queryType": "timeseries",
+          "rawSql": "SELECT toStartOfTenMinutes(event_time) AS t, user, count() AS errors FROM ops.query_health\nWHERE $__timeFilter(event_time) AND exception_code != 0 GROUP BY t, user ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "title": "Query errors per 10 min by user (ops.query_health)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 23
+      },
+      "id": 7,
+      "options": {
+        "legend": {
+          "calcs": [
+            "sum"
+          ],
+          "displayMode": "table",
+          "placement": "right"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "pluginVersion": "4.23.4",
+          "queryType": "timeseries",
+          "rawSql": "SELECT toStartOfTenMinutes(event_time) AS t, user, quantile(0.95)(query_duration_ms) AS p95_ms FROM ops.query_health\nWHERE $__timeFilter(event_time) AND type = 'QueryFinish' GROUP BY t, user ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "title": "Query p95 duration by user (ops.query_health)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 31
+      },
+      "id": 8,
+      "options": {},
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT event_time, user, toString(type) AS type, query_kind, exception_code, errorCodeToName(exception_code) AS error,\n       query_duration_ms, databases, tables\nFROM ops.query_health WHERE $__timeFilter(event_time) AND exception_code != 0 ORDER BY event_time DESC LIMIT 100",
+          "refId": "A"
+        }
+      ],
+      "title": "Recent query errors (no query text)",
+      "type": "table"
+    }
+  ],
+  "refresh": "5m",
+  "schemaVersion": 41,
+  "tags": [
+    "data-lake",
+    "clickhouse",
+    "op-1065",
+    "ops"
+  ],
+  "templating": {
+    "list": []
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "Lake – Ingest health",
+  "uid": "lake-ingest-health",
+  "version": 0
+}

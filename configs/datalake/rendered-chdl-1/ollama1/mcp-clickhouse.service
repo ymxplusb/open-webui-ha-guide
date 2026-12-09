@@ -1,0 +1,30 @@
+# OP #1065: official mcp-clickhouse v0.7.0 (built from tag commit 80128445 with upstream uv.lock) on ollama-1.
+# Streamable HTTP on 127.0.0.1:8000 only; reached by owui-a/b via https://owui-sidecars.int.example.internal:8443/clickhouse/mcp.
+# Secrets (CLICKHOUSE_PASSWORD = mcp_ro, CLICKHOUSE_MCP_AUTH_TOKEN) only in /etc/mcp-clickhouse/lake-mcp.env (root 0600, from Vault
+# creds/apps/clickhouse/chdl-1 #mcp_ro / #mcp_auth_token). TLS to ClickHouse verified against int-EXAMPLE-CA.
+[Unit]
+Description=mcp-clickhouse v0.7.0 (ClickHouse lake MCP, loopback) - OP #1065
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=10
+SuccessExitStatus=130 143
+ExecStartPre=-/usr/bin/docker rm -f mcp-clickhouse
+ExecStart=/usr/bin/docker run --rm --name mcp-clickhouse --network host --read-only --tmpfs /tmp:size=16m \
+  --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --pids-limit 256 --memory 512m \
+  --env-file /etc/mcp-clickhouse/lake-mcp.env \
+  -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 \
+  -e CLICKHOUSE_HOST=lake.int.example.internal -e CLICKHOUSE_PORT=8443 -e CLICKHOUSE_USER=mcp_ro \
+  -e CLICKHOUSE_SECURE=true -e CLICKHOUSE_VERIFY=true -e CLICKHOUSE_CA_CERT=/run/secrets/int-EXAMPLE-CA.pem \
+  -e CLICKHOUSE_MCP_SERVER_TRANSPORT=http -e CLICKHOUSE_MCP_BIND_HOST=127.0.0.1 -e CLICKHOUSE_MCP_BIND_PORT=8000 \
+  -e CLICKHOUSE_MCP_QUERY_TIMEOUT=15 -e CLICKHOUSE_ALLOW_WRITE_ACCESS=false \
+  -v /usr/local/share/ca-certificates/clrootca.crt:/run/secrets/int-EXAMPLE-CA.pem:ro \
+  local/mcp-clickhouse:0.7.0-80128445
+ExecStop=/usr/bin/docker stop -t 20 mcp-clickhouse
+
+[Install]
+WantedBy=multi-user.target

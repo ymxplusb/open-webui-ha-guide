@@ -1,0 +1,12 @@
+[Unit]
+Description=Nightly encrypted NFS uploads backup for Open WebUI HA (OpenProject #1055)
+
+[Timer]
+OnCalendar=*-*-* 02:45:00 America/Denver
+Persistent=true
+RandomizedDelaySec=5min
+AccuracySec=1min
+Unit=owui-uploads-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,1 @@
+<clickhouse><openSSL><client><caConfig>/etc/clickhouse-server/tls/int-EXAMPLE-CA.pem</caConfig><verificationMode>strict</verificationMode><loadDefaultCAFile>false</loadDefaultCAFile></client></openSSL></clickhouse>

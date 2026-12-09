@@ -1,0 +1,147 @@
+{
+  "_note": "Exported read-only from the live Postgres config of Open WebUI v0.13.4 (owui-db .168) on 2026-11-24 for OP #1074. Secrets replaced by <secret: vault-path#field>; never commit a filled copy.",
+  "image_generation.automatic1111.api_auth": "",
+  "image_generation.automatic1111.api_params": {},
+  "image_generation.automatic1111.base_url": "",
+  "image_generation.comfyui.api_key": "",
+  "image_generation.comfyui.base_url": "",
+  "image_generation.comfyui.nodes": [],
+  "image_generation.comfyui.workflow": {
+    "3": {
+      "inputs": {
+        "seed": 0,
+        "steps": 20,
+        "cfg": 8,
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 1,
+        "model": [
+          "4",
+          0
+        ],
+        "positive": [
+          "6",
+          0
+        ],
+        "negative": [
+          "7",
+          0
+        ],
+        "latent_image": [
+          "5",
+          0
+        ]
+      },
+      "class_type": "KSampler",
+      "_meta": {
+        "title": "KSampler"
+      }
+    },
+    "4": {
+      "inputs": {
+        "ckpt_name": "model.safetensors"
+      },
+      "class_type": "CheckpointLoaderSimple",
+      "_meta": {
+        "title": "Load Checkpoint"
+      }
+    },
+    "5": {
+      "inputs": {
+        "width": 512,
+        "height": 512,
+        "batch_size": 1
+      },
+      "class_type": "EmptyLatentImage",
+      "_meta": {
+        "title": "Empty Latent Image"
+      }
+    },
+    "6": {
+      "inputs": {
+        "text": "Prompt",
+        "clip": [
+          "4",
+          1
+        ]
+      },
+      "class_type": "CLIPTextEncode",
+      "_meta": {
+        "title": "CLIP Text Encode (Prompt)"
+      }
+    },
+    "7": {
+      "inputs": {
+        "text": "",
+        "clip": [
+          "4",
+          1
+        ]
+      },
+      "class_type": "CLIPTextEncode",
+      "_meta": {
+        "title": "CLIP Text Encode (Prompt)"
+      }
+    },
+    "8": {
+      "inputs": {
+        "samples": [
+          "3",
+          0
+        ],
+        "vae": [
+          "4",
+          2
+        ]
+      },
+      "class_type": "VAEDecode",
+      "_meta": {
+        "title": "VAE Decode"
+      }
+    },
+    "9": {
+      "inputs": {
+        "filename_prefix": "ComfyUI",
+        "images": [
+          "8",
+          0
+        ]
+      },
+      "class_type": "SaveImage",
+      "_meta": {
+        "title": "Save Image"
+      }
+    }
+  },
+  "image_generation.default_model": "",
+  "image_generation.enable": true,
+  "image_generation.engine": "openai",
+  "image_generation.gemini.api_base_url": "",
+  "image_generation.gemini.api_key": "",
+  "image_generation.gemini.endpoint_method": "",
+  "image_generation.model": "",
+  "image_generation.openai.api_base_url": "https://api.openai.com/v1",
+  "image_generation.openai.api_key": "",
+  "image_generation.openai.api_version": "",
+  "image_generation.openai.params": {},
+  "image_generation.prompt.enable": true,
+  "image_generation.size": "512x512",
+  "image_generation.steps": 50,
+  "images.connections": [],
+  "images.edit.comfyui.api_key": "",
+  "images.edit.comfyui.base_url": "",
+  "images.edit.comfyui.nodes": [],
+  "images.edit.comfyui.workflow": "",
+  "images.edit.default_model": "",
+  "images.edit.enable": true,
+  "images.edit.engine": "openai",
+  "images.edit.gemini.api_base_url": "",
+  "images.edit.gemini.api_key": "",
+  "images.edit.model": "",
+  "images.edit.openai.api_base_url": "https://api.openai.com/v1",
+  "images.edit.openai.api_key": "",
+  "images.edit.openai.api_version": "",
+  "images.edit.size": "",
+  "video_generation.default_model": "",
+  "video_generation.enable": false
+}

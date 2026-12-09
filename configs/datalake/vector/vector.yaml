@@ -1,0 +1,80 @@
+# /etc/vector/vector.yaml on wazuh-1 (10.1.0.160) - OP #1065 data lake, Wazuh alerts -> KSEC
+# Reads ONLY /var/ossec/logs/alerts/alerts.json (no archives), forward-only from EOF, own checkpoint in /var/lib/vector.
+# Kafka value = the original Wazuh JSON line, unchanged; key = Wazuh alert "id". No Wazuh/Filebeat/indexer config is touched.
+# Secret: read by Vector's directory secret backend from /etc/vector/secrets/ksec_wazuh (root:vector 0640, no trailing newline),
+# rendered from Vault creds/apps/kafka-ksec/datalake/svc-lake-wazuh#password. Never put it in this file.
+# (Env interpolation "${VAR}" from /etc/default/vector was tried first and failed SCRAM auth on 0.61.0 while the same
+#  value written literally passed; the secret backend avoids interpolation and keeps the password out of the environment.)
+data_dir: /var/lib/vector
+
+secret:
+  creds:
+    type: directory
+    path: /etc/vector/secrets
+    remove_trailing_whitespace: true
+
+api:
+  enabled: false
+
+sources:
+  vector_internal_1067:            # OP #1067: Vector self-metrics for Prometheus on .202.80
+    type: internal_metrics
+    scrape_interval_secs: 15
+
+  wazuh_alerts:
+    type: file
+    include:
+      - /var/ossec/logs/alerts/alerts.json
+    read_from: end                 # forward-only launch; a historical backfill is a separate, approved replay
+    max_line_bytes: 1048576        # Wazuh alerts can exceed the 100 KiB default
+    fingerprint:
+      strategy: checksum           # survives the daily rename/recreate of alerts.json (new inode, new first line)
+    glob_minimum_cooldown_ms: 1000
+
+transforms:
+  wazuh_key:
+    type: remap
+    inputs: [wazuh_alerts]
+    # keep .message (the raw line) untouched; only derive the Kafka key. Malformed JSON passes through unkeyed
+    # (NiFi validates and quarantines it), it is never dropped here.
+    source: |
+      parsed, err = parse_json(.message)
+      if err == null && is_object(parsed) && exists(parsed.id) {
+        .alert_id = to_string!(parsed.id)
+      }
+
+sinks:
+  ksec:
+    type: kafka
+    inputs: [wazuh_key]
+    bootstrap_servers: "ksec1.int.example.internal:9094,ksec2.int.example.internal:9094,ksec3.int.example.internal:9094"
+    topic: lake.wazuh.alerts.v1
+    key_field: alert_id
+    encoding:
+      codec: text                  # writes .message verbatim (the original Wazuh JSON line)
+    compression: zstd
+    acknowledgements:
+      enabled: true                # checkpoint advances only after Kafka acks
+    librdkafka_options:
+      acks: "all"
+      enable.idempotence: "true"
+      message.timeout.ms: "120000"
+    sasl:
+      enabled: true
+      mechanism: SCRAM-SHA-512
+      username: svc-lake-wazuh
+      password: "SECRET[creds.ksec_wazuh]"
+    tls:
+      enabled: true
+      ca_file: /usr/local/share/ca-certificates/clrootca.crt   # int-EXAMPLE-CA (fingerprint checked at install)
+      verify_certificate: true
+      verify_hostname: true
+    buffer:
+      type: disk
+      max_size: 2147483648         # 2 GiB bounded; when full, stop reading (the file checkpoint holds the place)
+      when_full: block
+
+  prometheus_1067:                 # OP #1067: scraped by 10.1.0.80 only (ufw 9598); bound to the host address
+    type: prometheus_exporter
+    inputs: [vector_internal_1067]
+    address: "10.1.0.160:9598"

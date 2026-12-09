@@ -1,0 +1,31 @@
+<!-- OP #1065 chdl-1 (seat t1y). AD LDAPS; UPN bind; groups CH-Lake-* (OU=EXAMPLE) map to roles Admins/Analysts/ReadOnly (prefix stripped).
+     DC failover (2026-11-24): host = the AD domain name, which resolves to every DC (dc1 .5, dc2 .16); both DC certs carry it as a SAN,
+     so libldap tries the next DC when one does not answer (a silently dropped DC costs ~30 s, the built-in network timeout).
+     One <ldap> user directory only: two <ldap> directories under user_directories collide. -->
+<clickhouse>
+  <ldap_servers>
+    <ad_dc1>
+      <host>int.example.internal</host><port>636</port>
+      <bind_dn>{user_name}@int.example.internal</bind_dn>
+      <user_dn_detection><base_dn>DC=int,DC=example,DC=internal</base_dn><search_filter>(&amp;(objectClass=user)(userPrincipalName={bind_dn}))</search_filter></user_dn_detection>
+      <enable_tls>yes</enable_tls>
+      <tls_minimum_protocol_version>tls1.2</tls_minimum_protocol_version>
+      <tls_require_cert>demand</tls_require_cert>
+      <tls_ca_cert_file>/etc/clickhouse-server/tls/int-EXAMPLE-CA.pem</tls_ca_cert_file>
+      <verification_cooldown>300</verification_cooldown>
+    </ad_dc1>
+  </ldap_servers>
+  <user_directories>
+    <local_directory><path>/var/lib/clickhouse/access/</path></local_directory>
+    <ldap>
+      <server>ad_dc1</server>
+      <role_mapping>
+        <base_dn>DC=int,DC=example,DC=internal</base_dn>
+        <scope>subtree</scope>
+        <search_filter>(&amp;(objectClass=group)(member={user_dn}))</search_filter>
+        <attribute>CN</attribute>
+        <prefix>CH-Lake-</prefix>
+      </role_mapping>
+    </ldap>
+  </user_directories>
+</clickhouse>

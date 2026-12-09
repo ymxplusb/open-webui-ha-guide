@@ -1,0 +1,35 @@
+# /etc/systemd/system/open-webui.service on owui-a and owui-b (OP #1055). DRAFT - nothing deployed.
+# Same unit NAME and supervision model as ollama-1 today (systemd Restart=always, container in the
+# foreground, container restart policy "no"), but driving compose instead of a bare `docker run`.
+# Name kept as open-webui.service because declares Before=open-webui.service.
+# Requires the compose plugin on the node: apt install docker-compose-v2  (NOT installed on ollama-1 today).
+# Compose project dir: /etc/open-webui/compose (compose.yaml from configs/compose/owui-app/).
+
+[Unit]
+Description=Open WebUI (chat.int.example.internal) - HA node
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+# D2: never start on an empty local dir if the NFS uploads share is not mounted
+RequiresMountsFor=/srv/owui-uploads
+
+[Service]
+Type=simple
+WorkingDirectory=/etc/open-webui/compose
+Restart=always
+# Phase 4 fix: `docker compose up --abort-on-container-exit` exits 130 on a normal `systemctl stop` (container stopped by
+# ExecStop) - without this every planned stop leaves the unit "failed" (monitoring noise, systemctl --failed).
+# 143 = SIGTERM. A real crash still exits with the container's own non-zero code and is restarted.
+SuccessExitStatus=130 143
+RestartSec=10
+TimeoutStartSec=300
+TimeoutStopSec=60
+# = today's `ExecStartPre=-/usr/bin/docker rm -f open-webui` (clears a stale container after a crash)
+ExecStartPre=-/usr/bin/docker compose -f /etc/open-webui/compose/compose.yaml rm -f -s open-webui
+# Foreground, so systemd sees the exit and restarts it (today: `docker run --rm` in the foreground).
+ExecStart=/usr/bin/docker compose -f /etc/open-webui/compose/compose.yaml up --no-color --abort-on-container-exit open-webui
+ExecStop=/usr/bin/docker compose -f /etc/open-webui/compose/compose.yaml stop -t 30 open-webui
+ExecStopPost=-/usr/bin/docker compose -f /etc/open-webui/compose/compose.yaml rm -f open-webui
+
+[Install]
+WantedBy=multi-user.target

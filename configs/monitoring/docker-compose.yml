@@ -1,0 +1,154 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: prometheus
+    logging: *default-logging
+    restart: unless-stopped
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/certs:/etc/prometheus/certs:ro
+      - ./prometheus/icmp_targets.yaml:/etc/prometheus/icmp_targets.yaml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
+      - prom-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--storage.tsdb.retention.size=40GB'
+      - '--web.external-url=https://prom.example.com'
+
+  grafana:
+    image: grafana/grafana:13.3.1
+    env_file:
+      - ./grafana.env
+    container_name: grafana
+    logging: *default-logging
+    restart: unless-stopped
+    environment:
+      - GF_SERVER_ROOT_URL=https://graph.example.com/
+      - GF_INSTALL_PLUGINS=
+      - SSL_CERT_FILE=/etc/grafana/oidc-ca-bundle.crt  # OP1055 SMTP STARTTLS to int-EXAMPLE-CA relay cert; bundle = container roots + int-EXAMPLE-CA
+    volumes:
+      - ./grafana/grafana.ini:/etc/grafana/grafana.ini:ro
+      - ./grafana/ldap.toml:/etc/grafana/ldap.toml:ro
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - ./grafana/oidc-ca-bundle.crt:/etc/grafana/oidc-ca-bundle.crt:ro  # OP1052 int-EXAMPLE-CA + public roots
+      - graf-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+  nginx:
+    image: nginx:1.31.8-alpine
+    container_name: nginx
+    logging: *default-logging
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      - grafana
+      - prometheus
+
+
+  vmware-exporter:
+    ports:
+      - "10.1.0.80:9272:9272"
+    image: pryorda/vmware_exporter:v0.18.4
+    container_name: vmware-exporter
+    logging: *default-logging
+    restart: unless-stopped
+    volumes:
+      - ./vmware_exporter/config.yml:/opt/vmware_exporter/config.yml:ro
+    command: ["-c", "/opt/vmware_exporter/config.yml"]
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.29.1
+    container_name: blackbox-exporter
+    logging: *default-logging
+    cap_add:
+      - NET_RAW
+    privileged: true
+    restart: unless-stopped
+    volumes:
+      - ./blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    command:
+      - '--config.file=/etc/blackbox_exporter/config.yml'
+
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.12.1
+    container_name: node-exporter
+    logging: *default-logging
+    restart: unless-stopped
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    command:
+      - '--path.rootfs=/host'
+
+  cadvisor:
+    ports:
+      - "10.1.0.80:8080:8080"
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    container_name: cadvisor
+    logging: *default-logging
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/kmsg:/dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+
+  aria-exporter:
+    build: ./aria_exporter
+    container_name: aria-exporter
+    logging: *default-logging
+    restart: unless-stopped
+    env_file:
+      - ./secrets/aria-exporter.env   # ARIA_PASSWORD='<secret: creds/apps/aria/svc-aria-exporter#password>', root 0600 (OP #1076)
+    environment:
+      - ARIA_HOST=https://10.1.0.11
+      - ARIA_USERNAME=svc-aria-exporter
+      - ARIA_VERIFY_SSL=false
+      - SCRAPE_INTERVAL=30
+
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.0
+    container_name: alertmanager
+    logging: *default-logging
+    restart: unless-stopped
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./alertmanager/secrets:/etc/alertmanager/secrets:ro
+      - am-data:/alertmanager
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      # Served behind nginx at /alerts on prom.int.example.internal. Alertmanager
+      # owns the prefix itself (route-prefix=/alerts) and nginx passes the URI
+      # through unchanged. Stripping it in nginx does NOT work with a variable
+      # upstream: proxy_pass with a variable skips the URI-replacement a literal
+      # would do, so the prefix survived and /alerts/api/v2/alerts returned the
+      # SPA HTML instead of JSON.
+      - --web.external-url=https://prom.int.example.internal/alerts
+      - --web.route-prefix=/alerts
+
+volumes:
+  prom-data:
+  graf-data:
+  am-data:

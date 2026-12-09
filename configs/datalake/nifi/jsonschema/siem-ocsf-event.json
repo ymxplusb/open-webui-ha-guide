@@ -1,0 +1,75 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "actor",
+  "category_uid",
+  "class_uid",
+  "dst_ip",
+  "event_id",
+  "product",
+  "raw",
+  "rule_id",
+  "severity_id",
+  "site",
+  "source",
+  "src_ip",
+  "stream",
+  "time"
+ ],
+ "properties": {
+  "event_id": {
+   "type": "string",
+   "minLength": 1
+  },
+  "source": {
+   "type": "string",
+   "minLength": 1
+  },
+  "stream": {
+   "type": "string",
+   "minLength": 1
+  },
+  "class_uid": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "category_uid": {
+   "type": "integer",
+   "minimum": 0
+  },
+  "severity_id": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 6
+  },
+  "time": {
+   "type": "string",
+   "minLength": 10
+  },
+  "site": {
+   "type": "string",
+   "minLength": 1
+  },
+  "src_ip": {
+   "type": "string"
+  },
+  "dst_ip": {
+   "type": "string"
+  },
+  "actor": {
+   "type": "string"
+  },
+  "rule_id": {
+   "type": "string"
+  },
+  "product": {
+   "type": "string",
+   "minLength": 1
+  },
+  "raw": {
+   "type": "object"
+  }
+ }
+}

@@ -1,0 +1,5 @@
+[
+  {"operation":"shift","spec":{"*":"raw.&"}},
+  {"operation":"shift","spec":{"raw":{"@":"raw","timestamp":"time","source":"actor","src_ip":"src_ip","dst_ip":"dst_ip","rule_id":"rule_id","stream":"stream","event_id":"event_id","site":"site","level":"graylog_level"}}},
+  {"operation":"default","spec":{"source":"graylog_security","class_uid":0,"category_uid":0,"product":"Graylog","src_ip":"","dst_ip":"","rule_id":""}}
+]

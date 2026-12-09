@@ -1,0 +1,1607 @@
+{
+  "apps.enable": false,
+  "audio.realtime.auth_type": "api_key",
+  "audio.realtime.enabled": false,
+  "audio.realtime.input_params": null,
+  "audio.realtime.model": "gpt-realtime-2.1-mini",
+  "audio.realtime.openai.api_base_url": "https://api.openai.com/v1",
+  "audio.realtime.openai.api_key": "",
+  "audio.realtime.prompt_template": null,
+  "audio.realtime.provider": "openai",
+  "audio.realtime.transcription_model": "gpt-transcribe",
+  "audio.realtime.voice": "marin",
+  "audio.stt.allowed_extensions": [
+    "mp3",
+    "wav",
+    "m4a",
+    "webm",
+    "ogg",
+    "flac",
+    "mp4",
+    "mpga",
+    "mpeg"
+  ],
+  "audio.stt.azure.api_key": "",
+  "audio.stt.azure.base_url": "",
+  "audio.stt.azure.locales": "",
+  "audio.stt.azure.max_speakers": "",
+  "audio.stt.azure.region": "",
+  "audio.stt.deepgram.api_key": "",
+  "audio.stt.engine": "",
+  "audio.stt.mistral.api_base_url": "https://api.mistral.ai/v1",
+  "audio.stt.mistral.api_key": "",
+  "audio.stt.mistral.use_chat_completions": false,
+  "audio.stt.model": "",
+  "audio.stt.openai.api_base_url": "https://api.openai.com/v1",
+  "audio.stt.openai.api_key": "",
+  "audio.stt.openai.api_request_format": "multipart",
+  "audio.stt.supported_content_types": [],
+  "audio.stt.whisper_model": "base",
+  "audio.tts.api_key": "",
+  "audio.tts.azure.speech_base_url": "",
+  "audio.tts.azure.speech_output_format": "audio-24khz-160kbitrate-mono-mp3",
+  "audio.tts.azure.speech_region": "",
+  "audio.tts.engine": "",
+  "audio.tts.mistral.api_base_url": "https://api.mistral.ai/v1",
+  "audio.tts.mistral.api_key": "",
+  "audio.tts.model": "tts-1",
+  "audio.tts.openai.api_base_url": "https://api.openai.com/v1",
+  "audio.tts.openai.api_key": "",
+  "audio.tts.openai.params": {},
+  "audio.tts.realtime.prompt_template": null,
+  "audio.tts.split_on": "punctuation",
+  "audio.tts.voice": "alloy",
+  "auth.admin.email": null,
+  "auth.admin.show": true,
+  "auth.api_key.allowed_endpoints": "",
+  "auth.api_key.endpoint_restrictions": false,
+  "auth.enable_api_keys": false,
+  "auth.jwt_expiry": "8h",
+  "auth.mfa.allow_oauth_bypass": false,
+  "auth.mfa.allow_trusted_header_bypass": false,
+  "auth.mfa.enable": false,
+  "auth.session_expiry": "90d",
+  "automations.auth_token_expires_in": "1h",
+  "automations.enable": true,
+  "automations.max_count": "",
+  "automations.min_interval": "",
+  "calendar.enable": true,
+  "channels.enable": false,
+  "channels.encryption.enable": false,
+  "channels.model_response_mode": "thread",
+  "chat.context_compaction.enable": true,
+  "chat.context_compaction.model": "",
+  "chat.context_compaction.prompt_template": "",
+  "chat.context_compaction.retention_percentage": 40,
+  "chat.context_compaction.token_cap": 80000,
+  "chat.context_compaction.token_threshold": 80000,
+  "chats.view_max_chars": null,
+  "chat.tool_call_labels.enable": false,
+  "chat.tool_permissions.auto.decisions.api_base_url": "https://api.openai.com/v1",
+  "chat.tool_permissions.auto.decisions.api_key": "",
+  "chat.tool_permissions.auto.decisions.model": "gpt-6-luna",
+  "chat.tool_permissions.auto.decisions.threshold": 0.5,
+  "chat.tool_permissions.auto.enable": false,
+  "chat.tool_permissions.auto.engine": "",
+  "chat.tool_permissions.auto.prompt": "",
+  "chat.tool_permissions.enable": true,
+  "chat.tool_search.always_loaded": [
+    "graylog*_aggregate_messages",
+    "graylog*_search_messages",
+    "graylog*_list_streams",
+    "graylog*_list_fields",
+    "openproject_create_work_package",
+    "openproject_search_projects",
+    "openproject_list_types"
+  ],
+  "chat.tool_search.decisions.api_base_url": "https://api.openai.com/v1",
+  "chat.tool_search.decisions.api_key": "",
+  "chat.tool_search.decisions.model": "gpt-6-luna",
+  "chat.tool_search.decisions.prompt": "",
+  "chat.tool_search.decisions.threshold": 0.5,
+  "chat.tool_search.defer_builtin_tools": true,
+  "chat.tool_search.defer_threshold": 400,
+  "chat.tool_search.enable": true,
+  "chat.tool_search.engine": "bm25",
+  "chat.visualizations.prompt_template": "",
+  "code_execution.enable": true,
+  "code_execution.engine": "pyodide",
+  "code_execution.jupyter.auth": "",
+  "code_execution.jupyter.auth_password": "",
+  "code_execution.jupyter.auth_token": "",
+  "code_execution.jupyter.timeout": 60,
+  "code_execution.jupyter.url": "",
+  "code_interpreter.enable": true,
+  "code_interpreter.engine": "pyodide",
+  "code_interpreter.jupyter.auth": "",
+  "code_interpreter.jupyter.auth_password": "",
+  "code_interpreter.jupyter.auth_token": "",
+  "code_interpreter.jupyter.timeout": 60,
+  "code_interpreter.jupyter.url": "",
+  "code_interpreter.prompt_template": "",
+  "comments.enable": false,
+  "direct.enable": false,
+  "direct.integrations.enable": true,
+  "evaluation.arena.enable": false,
+  "evaluation.arena.models": [],
+  "file.image_compression_height": null,
+  "file.image_compression_width": null,
+  "folders.enable": true,
+  "folders.max_file_count": "",
+  "google_drive.api_key": "",
+  "google_drive.client_id": "",
+  "google_drive.enable": false,
+  "image_generation.automatic1111.api_auth": "",
+  "image_generation.automatic1111.api_params": {},
+  "image_generation.automatic1111.base_url": "",
+  "image_generation.comfyui.api_key": "",
+  "image_generation.comfyui.base_url": "",
+  "image_generation.comfyui.nodes": [],
+  "image_generation.comfyui.workflow": {
+    "3": {
+      "inputs": {
+        "seed": 0,
+        "steps": 20,
+        "cfg": 8,
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 1,
+        "model": [
+          "4",
+          0
+        ],
+        "positive": [
+          "6",
+          0
+        ],
+        "negative": [
+          "7",
+          0
+        ],
+        "latent_image": [
+          "5",
+          0
+        ]
+      },
+      "class_type": "KSampler",
+      "_meta": {
+        "title": "KSampler"
+      }
+    },
+    "4": {
+      "inputs": {
+        "ckpt_name": "model.safetensors"
+      },
+      "class_type": "CheckpointLoaderSimple",
+      "_meta": {
+        "title": "Load Checkpoint"
+      }
+    },
+    "5": {
+      "inputs": {
+        "width": 512,
+        "height": 512,
+        "batch_size": 1
+      },
+      "class_type": "EmptyLatentImage",
+      "_meta": {
+        "title": "Empty Latent Image"
+      }
+    },
+    "6": {
+      "inputs": {
+        "text": "Prompt",
+        "clip": [
+          "4",
+          1
+        ]
+      },
+      "class_type": "CLIPTextEncode",
+      "_meta": {
+        "title": "CLIP Text Encode (Prompt)"
+      }
+    },
+    "7": {
+      "inputs": {
+        "text": "",
+        "clip": [
+          "4",
+          1
+        ]
+      },
+      "class_type": "CLIPTextEncode",
+      "_meta": {
+        "title": "CLIP Text Encode (Prompt)"
+      }
+    },
+    "8": {
+      "inputs": {
+        "samples": [
+          "3",
+          0
+        ],
+        "vae": [
+          "4",
+          2
+        ]
+      },
+      "class_type": "VAEDecode",
+      "_meta": {
+        "title": "VAE Decode"
+      }
+    },
+    "9": {
+      "inputs": {
+        "filename_prefix": "ComfyUI",
+        "images": [
+          "8",
+          0
+        ]
+      },
+      "class_type": "SaveImage",
+      "_meta": {
+        "title": "Save Image"
+      }
+    }
+  },
+  "image_generation.default_model": "",
+  "image_generation.enable": true,
+  "image_generation.engine": "openai",
+  "image_generation.gemini.api_base_url": "",
+  "image_generation.gemini.api_key": "",
+  "image_generation.gemini.endpoint_method": "",
+  "image_generation.model": "",
+  "image_generation.openai.api_base_url": "https://api.openai.com/v1",
+  "image_generation.openai.api_key": "",
+  "image_generation.openai.api_version": "",
+  "image_generation.openai.params": {},
+  "image_generation.prompt.enable": true,
+  "image_generation.size": "512x512",
+  "image_generation.steps": 50,
+  "images.connections": [],
+  "images.edit.comfyui.api_key": "",
+  "images.edit.comfyui.base_url": "",
+  "images.edit.comfyui.nodes": [],
+  "images.edit.comfyui.workflow": "",
+  "images.edit.default_model": "",
+  "images.edit.enable": true,
+  "images.edit.engine": "openai",
+  "images.edit.gemini.api_base_url": "",
+  "images.edit.gemini.api_key": "",
+  "images.edit.model": "",
+  "images.edit.openai.api_base_url": "https://api.openai.com/v1",
+  "images.edit.openai.api_key": "",
+  "images.edit.openai.api_version": "",
+  "images.edit.size": "",
+  "knowledge.max_file_count": null,
+  "knowledge.max_file_size": null,
+  "knowledge.max_upload_count": null,
+  "ldap.enable": true,
+  "ldap.group.enable_creation": false,
+  "ldap.group.enable_management": false,
+  "ldap.server.app_dn": "CN=svc-openwebui-ldap,OU=EXAMPLE,DC=int,DC=example,DC=internal",
+  "ldap.server.app_password": "<secret: creds/infra-accounts/ad/svc-openwebui-ldap#password>",
+  "ldap.server.attribute_for_groups": "memberOf",
+  "ldap.server.attribute_for_mail": "userPrincipalName",
+  "ldap.server.attribute_for_username": "sAMAccountName",
+  "ldap.server.ca_cert_file": "/etc/open-webui/int-EXAMPLE-CA.crt",
+  "ldap.server.ciphers": "ALL",
+  "ldap.server.default_email_domain": "",
+  "ldap.server.host": "dc1.int.example.internal",
+  "ldap.server.label": "example AD",
+  "ldap.server.port": 636,
+  "ldap.server.search_filter": "(memberOf:1.2.840.113556.1.4.1941:=CN=OpenWebUI-Users,OU=EXAMPLE,DC=int,DC=example,DC=internal)",
+  "ldap.server.users_dn": "DC=int,DC=example,DC=internal",
+  "ldap.server.use_tls": true,
+  "ldap.server.validate_cert": true,
+  "memories.background_review.enable": false,
+  "memories.context_char_limit": 2000,
+  "memories.enable": true,
+  "memories.review_interval_turns": 10,
+  "memories.system_context.enable": true,
+  "memories.user_char_limit": 2000,
+  "models.default_metadata": {
+    "capabilities": {
+      "vision": true,
+      "file_upload": true,
+      "web_search": true,
+      "image_generation": true,
+      "video_generation": true,
+      "code_interpreter": true,
+      "terminal": true,
+      "citations": true,
+      "status_updates": true,
+      "memory": true,
+      "builtin_tools": true
+    },
+    "toolIds": [
+      "systems_admin_ssh",
+      "graylog_jars",
+      "server:burp",
+      "server:wazuh",
+      "server:mcp:gitlab",
+      "server:mcp:sonarqube",
+      "server:mcp:graylog",
+      "server:mcp:openproject",
+      "server:mcp:grafana",
+      "server:mcp:cloudflare_docs",
+      "server:mcp:cloudflare",
+      "server:mcp:ghidra",
+      "server:mcp:jadx"
+    ]
+  },
+  "models.default_params": {},
+  "notes.enable": true,
+  "notifications.enable": true,
+  "ollama.api_configs": {
+    "0": {
+      "enable": true,
+      "model_ids": []
+    },
+    "1": {
+      "enable": true,
+      "model_ids": []
+    },
+    "2": {
+      "enable": true,
+      "model_ids": []
+    },
+    "3": {
+      "enable": true,
+      "tags": [],
+      "prefix_id": "",
+      "model_ids": [],
+      "connection_type": "local"
+    }
+  },
+  "ollama.base_urls": [
+    "https://owui-sidecars.int.example.internal:8443/ollama",
+    "http://10.1.2.220:11434",
+    "http://10.1.2.221:11434",
+    "http://10.1.2.20:11434"
+  ],
+  "ollama.enable": true,
+  "onedrive.enable": false,
+  "onedrive.sharepoint_tenant_id": "",
+  "onedrive.sharepoint_url": "",
+  "openai.api_base_urls": [
+    "https://api.openai.com/v1",
+    "https://generativelanguage.googleapis.com/v1beta/openai",
+    "https://api.anthropic.com/v1",
+    "https://integrate.api.nvidia.com/v1",
+    "https://api.x.ai/v1",
+    "https://9x3s55c6kqunrc-30000.proxy.runpod.net/v1",
+    "https://api.genai.mil/v1",
+    "https://ollama.com/v1"
+  ],
+  "openai.api_configs": {
+    "0": {
+      "enable": true,
+      "tags": [
+        {
+          "name": "frontier"
+        },
+        {
+          "name": "openai"
+        }
+      ],
+      "prefix_id": "openai",
+      "model_ids": [
+        "chat-latest",
+        "chatgpt-image-latest",
+        "gpt-3.5-turbo",
+        "gpt-3.5-turbo-0125",
+        "gpt-3.5-turbo-1106",
+        "gpt-3.5-turbo-16k",
+        "gpt-3.5-turbo-instruct",
+        "gpt-3.5-turbo-instruct-0914",
+        "gpt-4",
+        "gpt-4-0613",
+        "gpt-4-turbo",
+        "gpt-4-turbo-2024-04-09",
+        "gpt-4.1",
+        "gpt-4.1-2025-04-14",
+        "gpt-4.1-mini",
+        "gpt-4.1-mini-2025-04-14",
+        "gpt-4.1-nano",
+        "gpt-4.1-nano-2025-04-14",
+        "gpt-4o",
+        "gpt-4o-2024-05-13",
+        "gpt-4o-2024-08-06",
+        "gpt-4o-2024-11-20",
+        "gpt-4o-mini",
+        "gpt-4o-mini-2024-07-18",
+        "gpt-4o-mini-search-preview",
+        "gpt-4o-mini-search-preview-2025-03-11",
+        "gpt-4o-mini-transcribe",
+        "gpt-4o-mini-transcribe-2025-03-20",
+        "gpt-4o-mini-transcribe-2025-12-15",
+        "gpt-4o-mini-tts-2025-03-20",
+        "gpt-4o-mini-tts-2025-12-15",
+        "gpt-4o-search-preview",
+        "gpt-4o-search-preview-2025-03-11",
+        "gpt-4o-transcribe",
+        "gpt-4o-transcribe-diarize",
+        "gpt-5",
+        "gpt-5-2025-08-07",
+        "gpt-5-chat-latest",
+        "gpt-5-codex",
+        "gpt-5-mini",
+        "gpt-5-mini-2025-08-07",
+        "gpt-5-nano",
+        "gpt-5-nano-2025-08-07",
+        "gpt-5-pro",
+        "gpt-5-pro-2025-10-06",
+        "gpt-5-search-api",
+        "gpt-5-search-api-2025-10-14",
+        "gpt-5.1",
+        "gpt-5.1-2025-11-13",
+        "gpt-5.1-chat-latest",
+        "gpt-5.1-codex",
+        "gpt-5.1-codex-max",
+        "gpt-5.1-codex-mini",
+        "gpt-5.2",
+        "gpt-5.2-2025-12-11",
+        "gpt-5.2-chat-latest",
+        "gpt-5.2-codex",
+        "gpt-5.2-pro",
+        "gpt-5.2-pro-2025-12-11",
+        "gpt-5.3-chat-latest",
+        "gpt-5.3-codex",
+        "gpt-5.4",
+        "gpt-5.4-2026-03-05",
+        "gpt-5.4-mini",
+        "gpt-5.4-mini-2026-03-17",
+        "gpt-5.4-nano",
+        "gpt-5.4-nano-2026-03-17",
+        "gpt-5.4-pro",
+        "gpt-5.4-pro-2026-03-05",
+        "gpt-5.5",
+        "gpt-5.5-2026-04-23",
+        "gpt-5.5-pro",
+        "gpt-5.5-pro-2026-04-23",
+        "gpt-5.6-luna",
+        "gpt-5.6-sol",
+        "gpt-5.6-terra",
+        "gpt-6-astra",
+        "gpt-6-luna",
+        "gpt-6-sol",
+        "gpt-6.1-sol",
+        "gpt-6.1-terra",
+        "gpt-audio-1.5",
+        "gpt-audio-2025-08-28",
+        "gpt-audio-mini",
+        "gpt-audio-mini-2025-10-06",
+        "gpt-audio-mini-2025-12-15",
+        "gpt-image-1",
+        "gpt-image-1-mini",
+        "gpt-image-1.5",
+        "gpt-image-2",
+        "gpt-image-2-2026-04-21",
+        "gpt-image-2.5-flare",
+        "gpt-image-2.5-flare-2026-09-08",
+        "gpt-image-2.5-sunburst",
+        "gpt-image-2.5-sunburst-2026-09-08",
+        "gpt-live-1",
+        "gpt-live-transcribe",
+        "gpt-realtime",
+        "gpt-realtime-1.5",
+        "gpt-realtime-2",
+        "gpt-realtime-2.1",
+        "gpt-realtime-2.1-mini",
+        "gpt-realtime-2025-08-28",
+        "gpt-realtime-mini",
+        "gpt-realtime-mini-2025-12-15",
+        "gpt-realtime-translate",
+        "gpt-realtime-whisper",
+        "gpt-transcribe",
+        "o1",
+        "o1-2024-12-17",
+        "o1-pro",
+        "o1-pro-2025-03-19",
+        "o3",
+        "o3-2025-04-16",
+        "o3-mini",
+        "o3-mini-2025-01-31",
+        "o4-mini",
+        "o4-mini-2025-04-16",
+        "omni-moderation-2024-09-26",
+        "omni-moderation-latest",
+        "sora-2",
+        "sora-2-pro",
+        "text-embedding-3-large",
+        "text-embedding-3-small",
+        "tts-1",
+        "tts-1-1106",
+        "tts-1-hd",
+        "tts-1-hd-1106",
+        "whisper-1"
+      ],
+      "connection_type": "external",
+      "auth_type": "bearer"
+    },
+    "1": {
+      "enable": true,
+      "tags": [
+        {
+          "name": "frontier"
+        },
+        {
+          "name": "google_ai_studio"
+        }
+      ],
+      "prefix_id": "gemini",
+      "model_ids": [
+        "antigravity-preview-05-2026",
+        "antigravity-preview-09-2026",
+        "antigravity-preview-latest",
+        "aqa",
+        "deep-research-max-preview-04-2026",
+        "deep-research-preview-04-2026",
+        "deep-research-pro-preview-12-2025",
+        "gemini-2.5-computer-use-preview-10-2025",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-flash-native-audio-latest",
+        "gemini-2.5-flash-native-audio-preview-09-2025",
+        "gemini-2.5-flash-native-audio-preview-12-2025",
+        "gemini-2.5-pro",
+        "gemini-3-flash-preview",
+        "gemini-3-pro-image-preview",
+        "gemini-3.1-flash-image-preview",
+        "gemini-3.1-flash-lite",
+        "gemini-3.1-flash-lite-preview",
+        "gemini-3.1-flash-live-preview",
+        "gemini-3.1-flash-tts-preview",
+        "gemini-3.1-pro-preview",
+        "gemini-3.1-pro-preview-customtools",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-live-translate-preview",
+        "gemini-3.5-transcribe",
+        "gemini-3.5-transcribe-live",
+        "gemini-3.6-flash",
+        "gemini-3.7-flash",
+        "gemini-3.8-flash",
+        "gemini-3.8-live",
+        "gemini-3.8-live-extended-thinking",
+        "gemini-4-argon",
+        "gemini-embedding-2",
+        "gemini-embedding-2-preview",
+        "gemini-flash-latest",
+        "gemini-flash-lite-latest",
+        "gemini-nano-banana-2.1",
+        "gemini-omni-1.1-flash",
+        "gemini-omni-flash-preview",
+        "gemini-pro-latest",
+        "gemini-robotics-er-2-preview",
+        "gemini-robotics-er-2-streaming-preview",
+        "gemma-4-26b-a4b-it",
+        "gemma-4-31b-it",
+        "lyria-3-clip-preview",
+        "lyria-3-pro-preview",
+        "lyria-3.5",
+        "lyria-realtime-exp",
+        "nano-banana-pro-preview"
+      ],
+      "connection_type": "external",
+      "auth_type": "bearer"
+    },
+    "2": {
+      "enable": true,
+      "tags": [
+        {
+          "name": "frontier"
+        },
+        {
+          "name": "anthropic"
+        }
+      ],
+      "prefix_id": "anthropic",
+      "model_ids": [
+        "claude-fable-5",
+        "claude-fable-5-1",
+        "claude-haiku-4-5-20251001",
+        "claude-haiku-5-5",
+        "claude-opus-4-5-20251101",
+        "claude-opus-4-6",
+        "claude-opus-4-7",
+        "claude-opus-4-8",
+        "claude-opus-5",
+        "claude-opus-5-5",
+        "claude-sonnet-4-5-20250929",
+        "claude-sonnet-4-6",
+        "claude-sonnet-5",
+        "claude-sonnet-5-5"
+      ],
+      "connection_type": "external",
+      "auth_type": "bearer"
+    },
+    "3": {
+      "enable": true,
+      "tags": [
+        {
+          "name": "frontier"
+        },
+        {
+          "name": "nvidia_build"
+        }
+      ],
+      "prefix_id": "nvidia",
+      "model_ids": [
+        "01-ai/yi-large",
+        "adept/fuyu-8b",
+        "ai21labs/jamba-1.5-large-instruct",
+        "aisingapore/sea-lion-7b-instruct",
+        "bigcode/starcoder2-15b",
+        "databricks/dbrx-instruct",
+        "deepseek-ai/deepseek-coder-6.7b-instruct",
+        "deepseek-ai/deepseek-v4.1-flash",
+        "google/codegemma-1.1-7b",
+        "google/codegemma-7b",
+        "google/deplot",
+        "google/diffusiongemma-26b-a4b-it",
+        "google/gemma-2b",
+        "google/gemma-3-12b-it",
+        "google/gemma-3-4b-it",
+        "google/gemma-4-31b-it",
+        "google/recurrentgemma-2b",
+        "ibm/granite-3.0-3b-a800m-instruct",
+        "ibm/granite-3.0-8b-instruct",
+        "ibm/granite-34b-code-instruct",
+        "ibm/granite-8b-code-instruct",
+        "meta/codellama-70b",
+        "meta/llama-3.2-11b-vision-instruct",
+        "meta/llama-3.2-90b-vision-instruct",
+        "meta/llama-guard-4-12b",
+        "meta/llama2-70b",
+        "microsoft/kosmos-2",
+        "microsoft/phi-3-vision-128k-instruct",
+        "microsoft/phi-3.5-moe-instruct",
+        "minimaxai/minimax-m3.1-flash",
+        "mistralai/codestral-22b-instruct-v0.1",
+        "mistralai/mistral-7b-instruct-v0.3",
+        "mistralai/mistral-large",
+        "mistralai/mistral-large-2-instruct",
+        "mistralai/mistral-large-4-1t-a52b",
+        "mistralai/mixtral-8x22b-v0.1",
+        "moonshotai/kimi-k2.6",
+        "nv-mistralai/mistral-nemo-12b-instruct",
+        "nvidia/ai-synthetic-video-detector",
+        "nvidia/cosmos-reason2-8b",
+        "nvidia/embed-qa-4",
+        "nvidia/ising-calibration-1.5-31b",
+        "nvidia/llama-3.1-nemoguard-8b-content-safety",
+        "nvidia/llama-3.1-nemoguard-8b-topic-control",
+        "nvidia/llama-3.1-nemotron-51b-instruct",
+        "nvidia/llama-3.1-nemotron-70b-instruct",
+        "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+        "nvidia/llama-3.1-nemotron-ultra-253b-v1",
+        "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
+        "nvidia/llama-3.2-nv-embedqa-1b-v1",
+        "nvidia/llama-nemotron-embed-vl-1b-v2",
+        "nvidia/llama3-chatqa-1.5-70b",
+        "nvidia/mistral-nemo-minitron-8b-8k-instruct",
+        "nvidia/nemotron-3-embed-1b",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "nvidia/nemotron-3-super-120b-a12b",
+        "nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia/nemotron-3.5-bolt-e4b",
+        "nvidia/nemotron-3.5-content-safety",
+        "nvidia/nemotron-3.5-embed-1b",
+        "nvidia/nemotron-3.5-embed-8b",
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "nvidia/nemotron-4-340b-instruct",
+        "nvidia/nemotron-4-340b-reward",
+        "nvidia/nemotron-nano-3-30b-a3b",
+        "nvidia/nemotron-parse",
+        "nvidia/nemotron-parse-2.0",
+        "nvidia/neva-22b",
+        "nvidia/nv-embedqa-mistral-7b-v2",
+        "nvidia/nvclip",
+        "nvidia/riva-translate-4b-instruct",
+        "nvidia/riva-translate-4b-instruct-v2",
+        "nvidia/vila",
+        "openai/gpt-oss-20b",
+        "poolside/laguna-xs-2.1",
+        "snowflake/arctic-embed-l",
+        "stepfun-ai/step-5-preview",
+        "writer/palmyra-creative-122b",
+        "writer/palmyra-fin-70b-32k",
+        "writer/palmyra-med-70b",
+        "writer/palmyra-med-70b-32k",
+        "z-ai/glm-5.3-flash",
+        "zyphra/zamba2-7b-instruct",
+        "meta/muse-glimmer-30b"
+      ],
+      "connection_type": "external",
+      "auth_type": "bearer"
+    },
+    "4": {
+      "enable": true,
+      "tags": [
+        {
+          "name": "frontier"
+        },
+        {
+          "name": "grok"
+        }
+      ],
+      "prefix_id": "xai",
+      "model_ids": [
+        "grok-4.20-0309-non-reasoning",
+        "grok-4.20-0309-reasoning",
+        "grok-4.20-multi-agent-0309",
+        "grok-4.3",
+        "grok-4.5",
+        "grok-4.6",
+        "grok-4.7",
+        "grok-build-0.1",
+        "grok-imagine-image-2.0",
+        "grok-imagine-video",
+        "grok-imagine-video-1.5",
+        "grok-imagine-video-1.5-lite"
+      ],
+      "connection_type": "external",
+      "auth_type": "bearer"
+    },
+    "5": {
+      "enable": false,
+      "tags": [
+        {
+          "name": "frontier"
+        },
+        {
+          "name": "runpod"
+        }
+      ],
+      "prefix_id": "runpod",
+      "model_ids": [],
+      "connection_type": "external",
+      "auth_type": "bearer"
+    },
+    "6": {
+      "enable": false,
+      "tags": [
+        {
+          "name": "frontier"
+        },
+        {
+          "name": "genai_mil"
+        }
+      ],
+      "prefix_id": "genai_mil",
+      "model_ids": [],
+      "connection_type": "external",
+      "auth_type": "bearer"
+    },
+    "7": {
+      "enable": true,
+      "tags": [],
+      "prefix_id": "",
+      "model_ids": [],
+      "connection_type": "external",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "passthrough_params": []
+    }
+  },
+  "openai.api_keys": [
+    "<secret: creds/frontier-ai/openai#Personal_Account_api_key_cortex>",
+    "<secret: creds/frontier-ai/google#api_key>",
+    "<secret: creds/frontier-ai/claude#api_key>",
+    "<secret: kv/cortex/integrations/nvidia#api_key>",
+    "<secret: creds/frontier-ai/grok#api_key>",
+    "<secret: creds/RunPod#sglang_api_key>",
+    "",
+    "<secret: creds/apps/openwebui/toolhost/ollama-cloud#api_key>"
+  ],
+  "openai.enable": true,
+  "rag.azure_openai.api_key": "",
+  "rag.azure_openai.api_version": "",
+  "rag.azure_openai.base_url": "",
+  "rag.bypass_embedding_and_retrieval": false,
+  "rag.chunk_min_size_target": 0,
+  "rag.chunk_overlap": 100,
+  "rag.chunk_size": 1000,
+  "rag.content_extraction_engine": "",
+  "rag.content_extraction.supported_media_mime_types": null,
+  "rag.datalab_marker_additional_config": "",
+  "rag.datalab_marker_api_base_url": "",
+  "rag.datalab_marker_api_key": "",
+  "rag.datalab_marker_disable_image_extraction": false,
+  "rag.datalab_marker_force_ocr": false,
+  "rag.datalab_marker_format_lines": false,
+  "rag.datalab_marker_output_format": "markdown",
+  "rag.datalab_marker_paginate": false,
+  "rag.datalab_marker_skip_cache": false,
+  "rag.datalab_marker_strip_existing_ocr": false,
+  "rag.datalab_marker_use_llm": false,
+  "rag.docling_api_key": "",
+  "rag.docling_params": {},
+  "rag.docling_server_url": "http://docling:5001",
+  "rag.document_intelligence_endpoint": "",
+  "rag.document_intelligence_key": "",
+  "rag.document_intelligence_model": "prebuilt-layout",
+  "rag.embedding_batch_size": 1,
+  "rag.embedding_concurrent_requests": 0,
+  "rag.embedding_content_prefix": null,
+  "rag.embedding_engine": "",
+  "rag.embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "rag.embedding_query_prefix": null,
+  "rag.enable_async_embedding": true,
+  "rag.enable_hybrid_search": false,
+  "rag.enable_hybrid_search_enriched_texts": false,
+  "rag.enable_markdown_header_text_splitter": true,
+  "rag.external_document_loader_api_key": "",
+  "rag.external_document_loader_headers": {},
+  "rag.external_document_loader_url": "",
+  "rag.external_reranker_api_key": "",
+  "rag.external_reranker_timeout": "",
+  "rag.external_reranker_url": "",
+  "rag.file.allowed_extensions": [],
+  "rag.file.max_count": null,
+  "rag.file.max_size": null,
+  "rag.full_context": false,
+  "rag.full_context_char_threshold": 50000,
+  "rag.hybrid_bm25_weight": 0.5,
+  "rag.mineru_api_key": "",
+  "rag.mineru_api_mode": "local",
+  "rag.mineru_api_timeout": 300,
+  "rag.mineru_api_url": "http://localhost:8000",
+  "rag.mineru_file_extensions": [
+    "pdf"
+  ],
+  "rag.mineru_params": {},
+  "rag.mistral_ocr_api_base_url": "https://api.mistral.ai/v1",
+  "rag.mistral_ocr_api_key": "",
+  "rag.mistral_ocr_params": {},
+  "rag.mistral_ocr_use_base64": false,
+  "rag.ollama.api_key": "",
+  "rag.ollama.base_url": "http://host.docker.internal:11434",
+  "rag.openai.api_base_url": "https://api.openai.com/v1",
+  "rag.openai.api_key": "",
+  "rag.paddleocr_vl_base_url": "http://localhost:8080",
+  "rag.paddleocr_vl_token": "",
+  "rag.pdf_extract_images": true,
+  "rag.pdf_loader_mode": "page",
+  "rag.relevance_threshold": 0,
+  "rag.reranking_batch_size": 32,
+  "rag.reranking_engine": "",
+  "rag.reranking_model": "",
+  "rag.template": "### Task:\nRespond to the user query using the provided context, incorporating inline citations in the format [id] **only when the <source> tag includes an explicit id attribute** (e.g., <source id=\"1\">).\n\n### Guidelines:\n- If you don't know the answer, clearly state that.\n- If uncertain, ask the user for clarification.\n- Respond in the same language as the user's query.\n- If the context is unreadable or of poor quality, inform the user and provide the best possible answer.\n- If the answer isn't present in the context but you possess the knowledge, explain this to the user and provide the answer using your own understanding.\n- **Only include inline citations using [id] (e.g., [1], [2]) when the <source> tag includes an id attribute.**\n- Do not cite if the <source> tag does not contain an id attribute.\n- Do not use XML tags in your response.\n- Ensure citations are concise and directly related to the information provided.\n\n### Example of Citation:\nIf the user asks about a specific topic and the information is found in a source with a provided id attribute, the response should include the citation like in the following example:\n* \"According to the study, the proposed method increases efficiency by 20% [1].\"\n\n### Output:\nProvide a clear and direct response to the user's query, including inline citations in the format [id] only when the <source> tag with id attribute is present in the context.\n\n<context>\n{{CONTEXT}}\n</context>\n",
+  "rag.text_splitter": "",
+  "rag.tika_server_url": "http://tika:9998",
+  "rag.tika_server_version": 3,
+  "rag.tiktoken_encoding_name": "cl100k_base",
+  "rag.tokenizer_model": "",
+  "rag.top_k": 3,
+  "rag.top_k_reranker": 3,
+  "rag.youtube_loader_language": [
+    "en"
+  ],
+  "rag.youtube_loader_proxy_url": "",
+  "skills.content_max_chars": null,
+  "skills.lazy_loading.enable": false,
+  "skills.preview_max_chars": null,
+  "subagents.background_enabled": true,
+  "subagents.enable": true,
+  "subagents.max_async": 20,
+  "subagents.max_concurrent": 20,
+  "subagents.max_iterations": 30,
+  "subagents.max_output": 30000,
+  "subagents.system_prompt": "",
+  "task.autocomplete.enable": false,
+  "task.autocomplete.input_max_length": -1,
+  "task.autocomplete.prompt_template": "",
+  "task.follow_up.enable": true,
+  "task.follow_up.prompt_template": "",
+  "task.image.prompt_template": "",
+  "task.model.default": "gemma4:e4b",
+  "task.model.external": "gemma4:e4b",
+  "task.model.params": {},
+  "task.query.prompt_template": "",
+  "task.query.retrieval.enable": true,
+  "task.query.search.enable": true,
+  "task.tags.enable": true,
+  "task.tags.prompt_template": "",
+  "task.title.enable": true,
+  "task.title.prompt_template": "",
+  "task.tools.prompt_template": "",
+  "task.voice.prompt.enable": true,
+  "task.voice.prompt_template": "",
+  "terminal_server.connections": [
+    {
+      "id": "ollama1-coding",
+      "name": "Coding Workspace",
+      "enabled": true,
+      "url": "https://owui-sidecars.int.example.internal:8443/term/coding",
+      "path": "/openapi.json",
+      "key": "<secret: creds/apps/openwebui/toolhost/coding-terminal#api_key>",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "config": {
+        "chat_uploads": "filesystem",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ],
+        "working_directory_context": true,
+        "user_shell_tools": "auto"
+      },
+      "server_type": "terminal"
+    },
+    {
+      "id": "ollama1-antigravity",
+      "name": "Antigravity Workspace",
+      "enabled": true,
+      "url": "https://owui-sidecars.int.example.internal:8443/term/antigravity",
+      "path": "/openapi.json",
+      "key": "<secret: creds/apps/openwebui/toolhost/antigravity-terminal#api_key>",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "config": {
+        "chat_uploads": "filesystem",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "server_type": "terminal"
+    }
+  ],
+  "tool_server.connections": [
+    {
+      "url": "https://git.int.example.internal/api/v4/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/openwebui/user-labadmin/gitlab#token>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "gitlab",
+        "name": "GitLab",
+        "description": "READ-WRITE, no confirm step (James 2026-11-04). GitLab MCP as labadmin (his own permissions, PAT openwebui-test-2026-11-04, scope mcp). Visible to James only. All 35 tools."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://sonar.int.example.internal/mcp-rw",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/openwebui/user-labadmin/sonarqube#token>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "sonarqube",
+        "name": "SonarQube",
+        "description": "READ-WRITE, no confirm step (James 2026-11-04). SonarQube /mcp-rw as labadmin (SonarQube login james58593, his own permissions). Visible to James only."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://graylog.int.example.internal/api/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "none",
+      "forward_cookies": false,
+      "headers": {
+        "Authorization": "<secret: creds/apps/claude-code/mcp/graylog#headers_json.Authorization>"
+      },
+      "key": "",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "graylog",
+        "name": "Graylog",
+        "description": "Graylog MCP as labadmin (Admin, all streams). Visible to James only."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://openproject.int.example.internal/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/openwebui/user-labadmin/openproject#token>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "openproject",
+        "name": "OpenProject",
+        "description": "READ-WRITE, no confirm step (James 2026-11-04). OpenProject MCP as labadmin (his own permissions, admin). Visible to James only. All tools."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://graph.int.example.internal/mcp-rw",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": {
+        "X-Grafana-Service-Account-Token": "<secret: creds/apps/openwebui/user-labadmin/grafana#token>"
+      },
+      "key": "<secret: creds/apps/mcp-gateway/grafana-rw#mcp_bearer>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "grafana",
+        "name": "Grafana",
+        "description": "READ-WRITE, no confirm step (James 2026-11-04). Grafana /mcp-rw using service account openwebui-labadmin (Admin, James's role) via X-Grafana-Service-Account-Token. Visible to James only."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://docs.mcp.cloudflare.com/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "none",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "*",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "cloudflare_docs",
+        "name": "Cloudflare Docs",
+        "description": "Public Cloudflare developer documentation search (docs.mcp.cloudflare.com, no auth, no account access). Read-only. OP #499."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://mcp.cloudflare.com/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/cloudflare/mcp-openwebui#api_token>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "*",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "cloudflare",
+        "name": "Cloudflare API",
+        "description": "Cloudflare API MCP (mcp.cloudflare.com, code mode: search/execute/docs/whoami), open to all users (James 2026-11-05, OP #536). Runs on James's own user API token (Vault creds/apps/cloudflare/mcp-openwebui#api_token), so Cloudflare records every call as James. Zone rights are read-only today: every zone reports only :read permissions."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/burp",
+      "path": "openapi.json",
+      "type": "openapi",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/burp-mcp#api_key>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "burp",
+        "name": "Burp Suite",
+        "description": "Burp Suite Pro MCP on WinDesk3 via ssh forward + mcpo on ollama-1 (OP #498), open to all users (James 2026-11-05, OP #536). Offensive tool that can send traffic to any address WinDesk3 reaches: the /dast refusal list (production, canary, lab, Vault, vCenter, GitLab) is NOT enforced here."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "http://10.1.2.202:8123/api/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/homeassistant/openwebui#token>",
+      "config": {
+        "enable": true,
+        "access_grants": []
+      },
+      "info": {
+        "id": "home-assistant",
+        "name": "Home Assistant",
+        "description": "Home Assistant via MCP (Assist API, exposed entities only). OP #538"
+      }
+    },
+    {
+      "url": "https://bolt-demo.influencedigital.com/api/mcp",
+      "path": "openapi.json",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/claude-code/mcp/bolt#headers_json.Authorization|strip-bearer>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "*",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "bolt",
+        "name": "Bolt",
+        "description": ""
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://cortex-1.int.example.internal/mcp",
+      "path": "openapi.json",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/claude-code/mcp/cortex-1#headers_json.Authorization|strip-bearer>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": []
+      },
+      "info": {
+        "id": "cortex-1",
+        "name": "Cortex-1",
+        "description": "Cortex MCPs"
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://cortex-1.int.example.internal/jarvis/mcp",
+      "path": "openapi.json",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/cortex/cortex-1-chat-export#jarvis_mcp_token>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": []
+      },
+      "info": {
+        "id": "jarvis-mcp",
+        "name": "Jarvis MCP",
+        "description": ""
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/wazuh",
+      "path": "openapi.json",
+      "type": "openapi",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/wazuh/openwebui-readonly#bridge_token>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "wazuh",
+        "name": "Wazuh",
+        "description": "Read only Wazuh DevNet agent inventory, connection status, and manager information. Security data; restricted to James."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/ghidra/mcp",
+      "path": "openapi.json",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/claude-code/mcp/ghidra#headers_json.Authorization|strip-bearer>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": []
+      },
+      "info": {
+        "id": "ghidra",
+        "name": "Ghidra",
+        "description": ""
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/jadx/mcp",
+      "path": "openapi.json",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/openwebui/sidecars#jadx_bearer>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": []
+      },
+      "info": {
+        "id": "jadx",
+        "name": "JADX",
+        "description": ""
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://mcp.higgsfield.ai/mcp",
+      "path": "openapi.json",
+      "type": "mcp",
+      "auth_type": "oauth_2.1",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": []
+      },
+      "info": {
+        "id": "higgsfield",
+        "name": "Higgsfield",
+        "description": "",
+        "oauth_resource_parameter": "auto",
+        "oauth_client_info": ""
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/veeam/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/platform/veeam/bunker-mcp#mcp_bearer>",
+      "config": {
+        "enable": true,
+        "access_grants": []
+      },
+      "info": {
+        "id": "veeam-bunker",
+        "name": "Veeam Bunker",
+        "description": "Backup and recovery on Bunker"
+      }
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/kali",
+      "path": "openapi.json",
+      "type": "openapi",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/claude-code/mcp/kali#headers_json.Authorization|strip-bearer>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": []
+      },
+      "info": {
+        "id": "kali",
+        "name": "Kali Linux (kali-1)",
+        "description": "Official mcp-kali-server on kali-1 (.202.23) via mcpo bridge; ADMINS ONLY (OP #1053)"
+      }
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/clickhouse/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/clickhouse/chdl-1#mcp_auth_token>",
+      "config": {
+        "enable": true,
+        "access_grants": [],
+        "function_name_filter_list": ""
+      },
+      "info": {
+        "id": "clickhouse",
+        "name": "ClickHouse Lake",
+        "description": "ClickHouse data lake (OP #1065): read-only queries as mcp_ro (15 s, 10k rows, quota). Admin-only."
+      },
+      "spec_type": "url",
+      "spec": ""
+    }
+  ],
+  "ui.banners": [],
+  "ui.default_group_id": "",
+  "ui.default_interface_settings": {
+    "params": {
+      "tool_approval_mode": "ask"
+    }
+  },
+  "ui.default_locale": "",
+  "ui.default_models": "nemotron-3.5-lightning:30b",
+  "ui.default_pinned_models": null,
+  "ui.default_user_role": "user",
+  "ui.enable_community_sharing": true,
+  "ui.enable_login_form": true,
+  "ui.enable_message_rating": true,
+  "ui.enable_password_change_form": true,
+  "ui.enable_signup": false,
+  "ui.enable_user_webhooks": false,
+  "ui.i18n": {},
+  "ui.model_order_list": [],
+  "ui.pending_user_overlay_content": "",
+  "ui.pending_user_overlay_title": "",
+  "ui.prompt_suggestions": null,
+  "ui.prompt_suggestions_i18n": {},
+  "ui.visibility": {},
+  "ui.watermark": "",
+  "user.permissions": {
+    "workspace": {
+      "models": false,
+      "knowledge": false,
+      "prompts": false,
+      "tools": false,
+      "skills": false,
+      "models_import": false,
+      "models_export": false,
+      "prompts_import": false,
+      "prompts_export": false,
+      "tools_import": false,
+      "tools_export": false,
+      "skills_import": false,
+      "skills_export": false
+    },
+    "sharing": {
+      "models": false,
+      "public_models": false,
+      "knowledge": false,
+      "public_knowledge": false,
+      "prompts": false,
+      "public_prompts": false,
+      "tools": false,
+      "public_tools": false,
+      "skills": false,
+      "public_skills": false,
+      "notes": false,
+      "public_notes": false,
+      "folders": false,
+      "public_chats": false,
+      "open_chats": false,
+      "public_calendars": false
+    },
+    "access_grants": {
+      "allow_users": true,
+      "allow_groups": true
+    },
+    "chat": {
+      "controls": true,
+      "valves": true,
+      "system_prompt": true,
+      "params": true,
+      "file_upload": true,
+      "web_upload": true,
+      "delete": true,
+      "delete_message": true,
+      "continue_response": true,
+      "regenerate_response": true,
+      "rate_response": true,
+      "edit": true,
+      "share": true,
+      "export": true,
+      "import": true,
+      "stt": true,
+      "tts": true,
+      "call": true,
+      "multiple_models": true,
+      "temporary": true,
+      "temporary_enforced": false
+    },
+    "features": {
+      "api_keys": false,
+      "notes": true,
+      "folders": true,
+      "channels": true,
+      "direct_tool_servers": false,
+      "web_search": true,
+      "image_generation": true,
+      "code_interpreter": true,
+      "memories": true,
+      "automations": false,
+      "calendar": true,
+      "webhooks": false
+    },
+    "settings": {
+      "interface": true
+    }
+  },
+  "users.enable_status": true,
+  "video_generation.default_model": "",
+  "video_generation.enable": false,
+  "web.fetch.max_content_length": null,
+  "webhook_url": "",
+  "web.loader.concurrent_requests": 10,
+  "web.loader.engine": "",
+  "web.loader.external_web_loader_api_key": "",
+  "web.loader.external_web_loader_url": "",
+  "web.loader.firecrawl_api_key": "",
+  "web.loader.firecrawl_api_url": "https://api.firecrawl.dev",
+  "web.loader.firecrawl_timeout": "",
+  "web.loader.playwright_timeout": 10000,
+  "web.loader.playwright_ws_url": "",
+  "web.loader.ssl_verification": true,
+  "web.loader.timeout": "",
+  "web.search.azure_ai_search_api_key": "",
+  "web.search.azure_ai_search_endpoint": "",
+  "web.search.azure_ai_search_index_name": "",
+  "web.search.bing_search_v7_endpoint": "https://api.bing.microsoft.com/v7.0/search",
+  "web.search.bing_search_v7_subscription_key": "",
+  "web.search.bocha_search_api_key": "",
+  "web.search.brave_search_api_key": "",
+  "web.search.brave_search_context_tokens": 8192,
+  "web.search.bypass_embedding_and_retrieval": false,
+  "web.search.bypass_web_loader": false,
+  "web.search.concurrent_requests": 5,
+  "web.search.confirmation.content": "Your query will be sent to the configured web search provider.",
+  "web.search.confirmation.enable": false,
+  "web.search.ddgs_backend": "auto",
+  "web.search.domain.filter_list": [],
+  "web.search.enable": true,
+  "web.search.engine": "tavily",
+  "web.search.exa_api_key": "",
+  "web.search.exa_max_content_length": null,
+  "web.search.external_web_search_api_key": "<secret: creds/apps/crawl4ai#api_key>",
+  "web.search.external_web_search_url": "https://api.crawl4ai.com/scrape",
+  "web.search.google_pse_api_key": "",
+  "web.search.google_pse_engine_id": "",
+  "web.search.jina_api_base_url": "",
+  "web.search.jina_api_key": "",
+  "web.search.kagi_search_api_key": "",
+  "web.search.linkup_api_key": "",
+  "web.search.linkup_search_params": {},
+  "web.search.microsoft_web_iq_api_base_url": "https://api.microsoft.ai/v3",
+  "web.search.microsoft_web_iq_api_key": "",
+  "web.search.microsoft_web_iq_language": "en",
+  "web.search.mojeek_search_api_key": "",
+  "web.search.ollama_cloud_api_key": "",
+  "web.search.openserp_base_url": "http://localhost:7000",
+  "web.search.perplexity_api_key": "",
+  "web.search.perplexity_model": "sonar",
+  "web.search.perplexity_search_api_url": "https://api.perplexity.ai/search",
+  "web.search.perplexity_search_context_usage": "medium",
+  "web.search.result_count": 3,
+  "web.search.searchapi_api_key": "",
+  "web.search.searchapi_engine": "",
+  "web.search.searxng_language": "all",
+  "web.search.searxng_query_url": "",
+  "web.search.serpapi_api_key": "",
+  "web.search.serpapi_engine": "",
+  "web.search.serper_api_key": "",
+  "web.search.serphouse_api_key": "",
+  "web.search.serphouse_domain": "google.com",
+  "web.search.serply_api_key": "",
+  "web.search.serpstack_api_key": "",
+  "web.search.serpstack_https": true,
+  "web.search.sougou_api_sid": "",
+  "web.search.sougou_api_sk": "",
+  "web.search.staan_api_key": "",
+  "web.search.staan_market": "en-us",
+  "web.search.staan_max_snippets": 0,
+  "web.search.tavily_api_key": "<secret: creds/apps/tavily#api_key (OP #1088: live owui-db held the crawl4ai URL here, not a Tavily key; a restore writes the real key)>",
+  "web.search.tavily_extract_depth": "basic",
+  "web.search.tavily_search_depth": "basic",
+  "web.search.trust_env": true,
+  "web.search.yacy_password": "",
+  "web.search.yacy_query_url": "",
+  "web.search.yacy_username": "",
+  "web.search.yandex_web_search_api_key": "",
+  "web.search.yandex_web_search_config": "",
+  "web.search.yandex_web_search_url": "",
+  "web.search.youcom_api_key": "",
+  "webui.url": "https://chat.example.com"
+}

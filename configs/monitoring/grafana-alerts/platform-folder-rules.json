@@ -1,0 +1,2322 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "folder": "Platform",
+      "interval": "1m",
+      "name": "datalake-1065-dl14",
+      "orgId": 1,
+      "rules": [
+        {
+          "annotations": {
+            "description": "A HOLD processor is never started: its queue is the quarantine for records or responses that need a human. Inspect (list queue, attributes lake.reason / invokehttp.status.code), fix the cause, then route the queue back or drop it with a note. Config/auth 4xx HOLD = ClickHouse grant or credential fault: count what already landed before any replay (guide 30.7-30.8). parent_id = lake-security-v1; update this rule if the group is ever rebuilt.",
+            "summary": "{{ $labels.destination_name }} holds {{ $values.B.Value }} flowfiles"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "max by (destination_name) (nifi_amount_items_queued{component_type=\"Connection\", parent_id=\"0c6bb2e8-01a2-1000-0000-00007b81a2a8\", destination_name=~\"HOLD.*\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        0
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "10m",
+          "isPaused": false,
+          "labels": {
+            "op": "1065",
+            "severity": "warning",
+            "stack": "datalake"
+          },
+          "noDataState": "OK",
+          "notification_settings": {
+            "receiver": "James email"
+          },
+          "title": "NiFi lake-security-v1 HOLD queue not empty > 10 min",
+          "uid": "p1065-nifi-hold"
+        },
+        {
+          "annotations": {
+            "description": "Only HTTP 400 (ClickHouse rejected the data) reaches lake.nifi.dlq.v1; auth/config 4xx go to a HOLD queue instead. One record = one row. Read a sample with a no-group console consumer (--partition N --offset earliest); 39,561 historical records from 2026-11-24 07:34 (incident) and dl-12 age out after 7 d.",
+            "summary": "{{ $values.B.Value }} records reached the lake DLQ in 15 min"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "sum(kafka_topic_partition_current_offset{topic=\"lake.nifi.dlq.v1\"}) - sum(kafka_topic_partition_current_offset{topic=\"lake.nifi.dlq.v1\"} offset 15m)",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 1200,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        0
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "1m",
+          "isPaused": false,
+          "labels": {
+            "op": "1065",
+            "severity": "warning",
+            "stack": "datalake"
+          },
+          "noDataState": "OK",
+          "notification_settings": {
+            "receiver": "James email"
+          },
+          "title": "KSEC lake.nifi.dlq.v1 received records (15 min)",
+          "uid": "p1065-dlq-growth"
+        },
+        {
+          "annotations": {
+            "description": "Source side of the lake stalled. wazuh.alerts = Vector on wazuh-1 (see the Vector alerts); graylog.events = NiFi Graylog pull (bulletins 'lake graylog-pull: ... will retry' = Graylog API errors; the watermark holds, nothing is lost while Graylog retains the data); unifi.metrics = NiFi prom-pull. lake.unifi.flows.v1 is excluded (low volume, can pause legitimately).",
+            "summary": "{{ $labels.topic }} gained no records in 20 min"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "sum by (topic) (kafka_topic_partition_current_offset{topic=~\"lake.(wazuh.alerts|graylog.events|unifi.metrics).v1\"}) - sum by (topic) (kafka_topic_partition_current_offset{topic=~\"lake.(wazuh.alerts|graylog.events|unifi.metrics).v1\"} offset 20m)",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 1800,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "5m",
+          "isPaused": false,
+          "labels": {
+            "op": "1065",
+            "severity": "warning",
+            "stack": "datalake"
+          },
+          "noDataState": "OK",
+          "notification_settings": {
+            "receiver": "James email"
+          },
+          "title": "Lake source topic not growing (20 min)",
+          "uid": "p1065-source-stall"
+        }
+      ]
+    },
+    {
+      "folder": "Platform",
+      "interval": "1m",
+      "name": "datalake-1067",
+      "orgId": 1,
+      "rules": [
+        {
+          "annotations": {
+            "summary": "chdl-1 ClickHouse not answering"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min(up{job=\"chdl-clickhouse\"} or probe_success{job=\"platform-probes\",probe=~\"lake-int|lake-public-lan\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "2m",
+          "isPaused": false,
+          "labels": {
+            "host": "chdl-1",
+            "op": "1067",
+            "severity": "critical",
+            "stack": "datalake"
+          },
+          "noDataState": "Alerting",
+          "title": "ClickHouse down (lake.int /ping or metrics endpoint)",
+          "uid": "p1067-ch-down"
+        },
+        {
+          "annotations": {
+            "summary": "{{ $values.B.Value }} replicated tables read-only (Keeper lost?)"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "max(ClickHouseMetrics_ReadonlyReplica{job=\"chdl-clickhouse\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        0
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "5m",
+          "isPaused": false,
+          "labels": {
+            "host": "chdl-1",
+            "op": "1067",
+            "severity": "critical",
+            "stack": "datalake"
+          },
+          "noDataState": "NoData",
+          "title": "ClickHouse replica read-only",
+          "uid": "p1067-ch-readonly"
+        },
+        {
+          "annotations": {
+            "summary": "No Keeper session on chdl-1"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "max(ClickHouseMetrics_ZooKeeperSession{job=\"chdl-clickhouse\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "3m",
+          "isPaused": false,
+          "labels": {
+            "host": "chdl-1",
+            "op": "1067",
+            "severity": "critical",
+            "stack": "datalake"
+          },
+          "noDataState": "NoData",
+          "title": "ClickHouse lost its Keeper session",
+          "uid": "p1067-ch-keeper"
+        },
+        {
+          "annotations": {
+            "summary": "Max parts per partition {{ $values.B.Value }} (inserts delayed near 1000, rejected near 3000)"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "max(ClickHouseAsyncMetrics_MaxPartCountForPartition{job=\"chdl-clickhouse\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        300
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "15m",
+          "isPaused": false,
+          "labels": {
+            "host": "chdl-1",
+            "op": "1067",
+            "severity": "warning",
+            "stack": "datalake"
+          },
+          "noDataState": "NoData",
+          "title": "ClickHouse too many parts in a partition",
+          "uid": "p1067-ch-parts"
+        },
+        {
+          "annotations": {
+            "description": "NoData = OK on purpose: the ConsumeKafka branches of lake-security-v1 are stopped (dl-14) and these groups do not exist yet. lake-nifi-dl14sample is a stale sample group and is excluded.",
+            "summary": "{{ $labels.consumergroup }} lag {{ $values.B.Value }} and still growing"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "(sum by (consumergroup) (kafka_consumergroup_lag{job=\"kafka-ksec-exporter\",consumergroup=~\"lake-nifi-(siem|net|metrics)\"}) > 1000) and (deriv(sum by (consumergroup) (kafka_consumergroup_lag{job=\"kafka-ksec-exporter\",consumergroup=~\"lake-nifi-(siem|net|metrics)\"})[30m:1m]) > 0)",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        0
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "30m",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "warning",
+            "stack": "datalake"
+          },
+          "noDataState": "OK",
+          "title": "KSEC lake-nifi-* consumer lag growing > 30 min",
+          "uid": "p1067-kafka-lake-lag"
+        },
+        {
+          "annotations": {
+            "summary": "lake-security-v1 has {{ $values.B.Value }} flowfiles queued"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "max(nifi_amount_items_queued{component_type=\"ProcessGroup\",component_name=\"lake-security-v1\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        10000
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "15m",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "warning",
+            "stack": "datalake"
+          },
+          "noDataState": "NoData",
+          "title": "NiFi lake-security-v1 queue backing up",
+          "uid": "p1067-nifi-queue"
+        },
+        {
+          "annotations": {
+            "summary": "Vector metrics endpoint on wazuh-1 not answering"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min(up{job=\"wazuh-vector\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "3m",
+          "isPaused": false,
+          "labels": {
+            "host": "wazuh-1",
+            "op": "1067",
+            "severity": "critical",
+            "stack": "datalake"
+          },
+          "noDataState": "Alerting",
+          "title": "Vector (wazuh-1 -> KSEC) down",
+          "uid": "p1067-vector-down"
+        },
+        {
+          "annotations": {
+            "summary": "Vector ksec buffer at {{ $values.B.Value }} % of 2 GiB (Kafka not draining)"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "max(vector_buffer_size_bytes{job=\"wazuh-vector\",component_id=\"ksec\"}) / max(vector_buffer_max_size_bytes{job=\"wazuh-vector\",component_id=\"ksec\"}) * 100",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        50
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "10m",
+          "isPaused": false,
+          "labels": {
+            "host": "wazuh-1",
+            "op": "1067",
+            "severity": "warning",
+            "stack": "datalake"
+          },
+          "noDataState": "NoData",
+          "title": "Vector disk buffer filling (> 50 %)",
+          "uid": "p1067-vector-buffer"
+        },
+        {
+          "annotations": {
+            "summary": "Vector ksec sink reporting errors"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "sum(rate(vector_component_errors_total{job=\"wazuh-vector\",component_id=\"ksec\"}[10m]))",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        0
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "10m",
+          "isPaused": false,
+          "labels": {
+            "host": "wazuh-1",
+            "op": "1067",
+            "severity": "warning",
+            "stack": "datalake"
+          },
+          "noDataState": "OK",
+          "title": "Vector Kafka sink errors",
+          "uid": "p1067-vector-errors"
+        }
+      ]
+    },
+    {
+      "folder": "Platform",
+      "interval": "1m",
+      "name": "ollama-1067",
+      "orgId": 1,
+      "rules": [
+        {
+          "annotations": {
+            "summary": "http://10.1.0.44:11434/api/tags failing or empty"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min(probe_success{job=\"platform-probes\",probe=\"ollama-api\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "3m",
+          "isPaused": false,
+          "labels": {
+            "host": "ollama-1",
+            "op": "1067",
+            "severity": "critical",
+            "stack": "ollama"
+          },
+          "noDataState": "Alerting",
+          "title": "ollama-1: Ollama API down or no models",
+          "uid": "p1067-ollama-api"
+        },
+        {
+          "annotations": {
+            "summary": "owui-sidecars.int:8443 {{ $labels.probe }} failing (chat tools/Ollama for owui-a/b)"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min by (probe) (probe_success{job=\"platform-probes\",probe=~\"sidecar-ingress|sidecar-ollama\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "3m",
+          "isPaused": false,
+          "labels": {
+            "host": "ollama-1",
+            "op": "1067",
+            "severity": "critical",
+            "stack": "ollama"
+          },
+          "noDataState": "Alerting",
+          "title": "ollama-1: sidecar ingress :8443 down",
+          "uid": "p1067-sidecar-ingress"
+        },
+        {
+          "annotations": {
+            "summary": "L4 GPU {{ $labels.gpu }} at {{ $values.B.Value }} C"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "max by (gpu) (gb10_gpu_temperature_celsius{job=\"ollama-ai\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        85
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "10m",
+          "isPaused": false,
+          "labels": {
+            "host": "ollama-1",
+            "op": "1067",
+            "severity": "warning",
+            "stack": "ollama"
+          },
+          "noDataState": "NoData",
+          "title": "ollama-1: GPU temperature high",
+          "uid": "p1067-gpu-temp"
+        },
+        {
+          "annotations": {
+            "summary": "gb10-ai-exporter :9835 on ollama-1 not answering"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min(up{job=\"ollama-ai\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "5m",
+          "isPaused": false,
+          "labels": {
+            "host": "ollama-1",
+            "op": "1067",
+            "severity": "warning",
+            "stack": "ollama"
+          },
+          "noDataState": "Alerting",
+          "title": "ollama-1: AI/GPU exporter down",
+          "uid": "p1067-ai-exporter"
+        }
+      ]
+    },
+    {
+      "folder": "Platform",
+      "interval": "1m",
+      "name": "owui-ha-1067",
+      "orgId": 1,
+      "rules": [
+        {
+          "annotations": {
+            "summary": "HTTPS /health through VIP 10.1.0.169 failing for {{ $labels.probe }}"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min by (probe) (probe_success{job=\"platform-probes\",probe=~\"chat-int-vip|chat-public-vip\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "2m",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "critical",
+            "stack": "owui-ha"
+          },
+          "noDataState": "Alerting",
+          "title": "Chat VIP down (chat.int / chat.example.com via .169)",
+          "uid": "p1067-chat-vip-down"
+        },
+        {
+          "annotations": {
+            "summary": "haproxy on {{ $labels.node }} sees no healthy Open WebUI backend (/ready)"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "sum by (node) (haproxy_server_status{job=\"owui-haproxy\",proxy=\"owui_back\",state=\"UP\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "1m",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "critical",
+            "stack": "owui-ha"
+          },
+          "noDataState": "Alerting",
+          "title": "owui-ha: both haproxy backends DOWN on a node",
+          "uid": "p1067-haproxy-both-down"
+        },
+        {
+          "annotations": {
+            "summary": "Backend {{ $labels.server }} failing haproxy /ready check for 5 min"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min by (server) (haproxy_server_status{job=\"owui-haproxy\",proxy=\"owui_back\",state=\"UP\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "5m",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "warning",
+            "stack": "owui-ha"
+          },
+          "noDataState": "NoData",
+          "title": "owui-ha: an Open WebUI backend DOWN for 5 min",
+          "uid": "p1067-haproxy-one-down"
+        },
+        {
+          "annotations": {
+            "summary": "VIP 10.1.0.169 held by {{ $values.B.Value }} nodes (0 = nobody, 2 = split brain)"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "sum(keepalived_master{vip=\"10.1.0.169\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        0.5,
+                        1.5
+                      ],
+                      "type": "outside_range"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "1m",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "critical",
+            "stack": "owui-ha"
+          },
+          "noDataState": "Alerting",
+          "title": "owui-ha: keepalived VIP holder count is not 1",
+          "uid": "p1067-vip-holder"
+        },
+        {
+          "annotations": {
+            "summary": "keepalived inactive on {{ $labels.node }}"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min by (node) (keepalived_up)",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "2m",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "warning",
+            "stack": "owui-ha"
+          },
+          "noDataState": "NoData",
+          "title": "owui-ha: keepalived not active on a node",
+          "uid": "p1067-keepalived-down"
+        },
+        {
+          "annotations": {
+            "summary": "https://{{ $labels.node }}/health (Host chat.int) failing"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min by (node) (probe_success{job=\"platform-probes\",probe=\"node-nginx\"})",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "3m",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "warning",
+            "stack": "owui-ha"
+          },
+          "noDataState": "NoData",
+          "title": "owui-ha: node nginx/haproxy path down",
+          "uid": "p1067-node-nginx-down"
+        },
+        {
+          "annotations": {
+            "summary": "pg_up = 0 or missing on owui-db"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min(pg_up{job=\"owui-db-postgres\"}) or on() vector(0)",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "1m",
+          "isPaused": false,
+          "labels": {
+            "host": "owui-db",
+            "op": "1067",
+            "severity": "critical",
+            "stack": "owui-ha"
+          },
+          "noDataState": "NoData",
+          "title": "owui-db: Postgres down (or postgres_exporter down)",
+          "uid": "p1067-postgres-down"
+        },
+        {
+          "annotations": {
+            "summary": "redis_up = 0 or missing on owui-db"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min(redis_up{job=\"owui-db-redis\"}) or on() vector(0)",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "1m",
+          "isPaused": false,
+          "labels": {
+            "host": "owui-db",
+            "op": "1067",
+            "severity": "critical",
+            "stack": "owui-ha"
+          },
+          "noDataState": "NoData",
+          "title": "owui-db: Redis down (or redis_exporter down)",
+          "uid": "p1067-redis-down"
+        },
+        {
+          "annotations": {
+            "summary": "/srv/owui-uploads (NFS from owui-db) not mounted on {{ $labels.instance }}"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "count by (instance) (node_filesystem_avail_bytes{instance=~\"owui-(a|b).int.example.internal:9100\",mountpoint=\"/srv/owui-uploads\",fstype=~\"nfs.*\"}) or (0 * count by (instance) (up{job=\"ubuntu-node-exporter\",instance=~\"owui-(a|b).int.example.internal:9100\"}))",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "2m",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "critical",
+            "stack": "owui-ha"
+          },
+          "noDataState": "NoData",
+          "title": "owui-ha: uploads NFS mount missing on a node",
+          "uid": "p1067-nfs-missing"
+        }
+      ]
+    },
+    {
+      "folder": "Platform",
+      "interval": "1m",
+      "name": "platform-1067",
+      "orgId": 1,
+      "rules": [
+        {
+          "annotations": {
+            "summary": "{{ $labels.instance }} {{ $labels.mountpoint }} at {{ $values.B.Value }} %"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "max by (instance, mountpoint) (100 * (1 - node_filesystem_avail_bytes{instance=~\"(owui-a|owui-b|owui-db|chdl-1|ollama-1|wazuh-1|ksec1|ksec2|ksec3|nific1|nific2)\\\\.int\\\\.example\\\\.com:9100\",fstype!~\"tmpfs|nfs.*|overlay|squashfs|ramfs|fuse.*\",mountpoint!~\"/boot.*|/snap.*\"} / node_filesystem_size_bytes{instance=~\"(owui-a|owui-b|owui-db|chdl-1|ollama-1|wazuh-1|ksec1|ksec2|ksec3|nific1|nific2)\\\\.int\\\\.example\\\\.com:9100\",fstype!~\"tmpfs|nfs.*|overlay|squashfs|ramfs|fuse.*\",mountpoint!~\"/boot.*|/snap.*\"}))",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        85
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "10m",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "warning",
+            "stack": "platform"
+          },
+          "noDataState": "NoData",
+          "title": "Platform host filesystem > 85 %",
+          "uid": "p1067-disk-85"
+        },
+        {
+          "annotations": {
+            "summary": "Certificate for {{ $labels.probe }} expires in {{ $values.B.Value }} days"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min by (probe) ((probe_ssl_earliest_cert_expiry{job=\"platform-probes\",probe=~\"chat-int-vip|chat-public-vip|sidecar-ingress|lake-int|lake-public-lan\"} - time()) / 86400)",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        21
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "1h",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "warning",
+            "stack": "platform"
+          },
+          "noDataState": "NoData",
+          "title": "Platform TLS certificate expires in < 21 days",
+          "uid": "p1067-cert-21d"
+        },
+        {
+          "annotations": {
+            "summary": "{{ $labels.unit }} on {{ $labels.instance }}: last success {{ $values.B.Value }} s ago"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "max by (instance, unit) (time() - backup_last_success_timestamp_seconds)",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        93600
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "5m",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "warning",
+            "stack": "platform"
+          },
+          "noDataState": "OK",
+          "title": "Backup has not succeeded for > 26 h",
+          "uid": "p1067-backup-stale"
+        },
+        {
+          "annotations": {
+            "summary": "{{ $labels.unit }} on {{ $labels.instance }}: most recent run failed"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "min by (instance, unit) (backup_last_run_success)",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        1
+                      ],
+                      "type": "lt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "5m",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "warning",
+            "stack": "platform"
+          },
+          "noDataState": "OK",
+          "title": "Backup last run failed",
+          "uid": "p1067-backup-failed"
+        },
+        {
+          "annotations": {
+            "summary": "{{ $labels.unit }} on {{ $labels.instance }} has no recorded success for 26 h"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "count by (instance, unit) (backup_unit_installed unless on (instance, unit) backup_last_success_timestamp_seconds)",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        0
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Error",
+          "for": "1d2h",
+          "isPaused": false,
+          "labels": {
+            "op": "1067",
+            "severity": "warning",
+            "stack": "platform"
+          },
+          "noDataState": "OK",
+          "title": "Backup has never succeeded since monitoring started",
+          "uid": "p1067-backup-never"
+        }
+      ]
+    }
+  ]
+}

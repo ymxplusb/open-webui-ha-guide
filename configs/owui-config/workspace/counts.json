@@ -1,0 +1,22 @@
+{
+  "chat": 387,
+  "file": 78,
+  "automation": 0,
+  "calendar": 0,
+  "channel": 0,
+  "note": 25,
+  "memory": 0,
+  "folder": 1,
+  "feedback": 0,
+  "api_key": 0,
+  "oauth_session": 2,
+  "skill": 0,
+  "prompt": 0,
+  "knowledge": 1,
+  "function": 2,
+  "tool": 2,
+  "model": 300,
+  "access_grant": 298,
+  "group": 1,
+  "user": 3
+}

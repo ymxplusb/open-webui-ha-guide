@@ -1,0 +1,515 @@
+{
+  "dashboard": {
+    "annotations": {
+      "list": []
+    },
+    "description": "NetFlow and UniFi (unpoller) data in the ClickHouse data lake (net.*, metrics.*).",
+    "editable": true,
+    "graphTooltip": 1,
+    "id": null,
+    "links": [
+      {
+        "asDropdown": true,
+        "includeVars": false,
+        "keepTime": true,
+        "tags": [
+          "data-lake"
+        ],
+        "title": "Data Lake",
+        "type": "dashboards"
+      }
+    ],
+    "panels": [
+      {
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "clickhouse-lake"
+        },
+        "description": "",
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "bars",
+              "fillOpacity": 80,
+              "lineWidth": 1,
+              "showPoints": "never",
+              "stacking": {
+                "group": "A",
+                "mode": "normal"
+              }
+            },
+            "unit": "decbytes"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 0
+        },
+        "id": 1,
+        "options": {
+          "legend": {
+            "calcs": [
+              "sum"
+            ],
+            "displayMode": "table",
+            "placement": "right"
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "desc"
+          }
+        },
+        "pluginVersion": "13.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "grafana-clickhouse-datasource",
+              "uid": "clickhouse-lake"
+            },
+            "editorType": "sql",
+            "format": 0,
+            "pluginVersion": "4.23.4",
+            "queryType": "timeseries",
+            "rawSql": "SELECT hour AS t, site, sum(bytes) AS bytes FROM net.host_bytes_hour\nWHERE $__timeFilter(hour) AND ('__all__' IN (${site:singlequote}) OR site IN (${site:singlequote})) GROUP BY t, site ORDER BY t",
+            "refId": "A"
+          }
+        ],
+        "title": "NetFlow bytes per hour (rollup net.host_bytes_hour)",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "clickhouse-lake"
+        },
+        "description": "",
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "bars",
+              "fillOpacity": 80,
+              "lineWidth": 1,
+              "showPoints": "never",
+              "stacking": {
+                "group": "A",
+                "mode": "normal"
+              }
+            },
+            "unit": "short"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 12,
+          "y": 0
+        },
+        "id": 2,
+        "options": {
+          "legend": {
+            "calcs": [
+              "sum"
+            ],
+            "displayMode": "table",
+            "placement": "right"
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "desc"
+          }
+        },
+        "pluginVersion": "13.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "grafana-clickhouse-datasource",
+              "uid": "clickhouse-lake"
+            },
+            "editorType": "sql",
+            "format": 0,
+            "pluginVersion": "4.23.4",
+            "queryType": "timeseries",
+            "rawSql": "SELECT hour AS t, site, sum(packets) AS packets FROM net.host_bytes_hour\nWHERE $__timeFilter(hour) AND ('__all__' IN (${site:singlequote}) OR site IN (${site:singlequote})) GROUP BY t, site ORDER BY t",
+            "refId": "A"
+          }
+        ],
+        "title": "NetFlow packets per hour (rollup net.host_bytes_hour)",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "clickhouse-lake"
+        },
+        "description": "",
+        "fieldConfig": {
+          "defaults": {
+            "unit": "decbytes"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 10,
+          "w": 8,
+          "x": 0,
+          "y": 8
+        },
+        "id": 3,
+        "options": {
+          "displayMode": "gradient",
+          "orientation": "horizontal",
+          "reduceOptions": {
+            "calcs": [],
+            "fields": "",
+            "values": true
+          },
+          "showUnfilled": true,
+          "valueMode": "color"
+        },
+        "pluginVersion": "13.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "grafana-clickhouse-datasource",
+              "uid": "clickhouse-lake"
+            },
+            "editorType": "sql",
+            "format": 1,
+            "pluginVersion": "4.23.4",
+            "queryType": "table",
+            "rawSql": "SELECT src_ip AS source, sum(bytes) AS bytes FROM net.host_bytes_hour\nWHERE $__timeFilter(hour) AND ('__all__' IN (${site:singlequote}) OR site IN (${site:singlequote})) GROUP BY source ORDER BY bytes DESC LIMIT 15",
+            "refId": "A"
+          }
+        ],
+        "title": "Top talkers - source (rollup)",
+        "type": "bargauge"
+      },
+      {
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "clickhouse-lake"
+        },
+        "description": "",
+        "fieldConfig": {
+          "defaults": {
+            "unit": "decbytes"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 10,
+          "w": 8,
+          "x": 8,
+          "y": 8
+        },
+        "id": 4,
+        "options": {
+          "displayMode": "gradient",
+          "orientation": "horizontal",
+          "reduceOptions": {
+            "calcs": [],
+            "fields": "",
+            "values": true
+          },
+          "showUnfilled": true,
+          "valueMode": "color"
+        },
+        "pluginVersion": "13.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "grafana-clickhouse-datasource",
+              "uid": "clickhouse-lake"
+            },
+            "editorType": "sql",
+            "format": 1,
+            "pluginVersion": "4.23.4",
+            "queryType": "table",
+            "rawSql": "SELECT dst_ip AS destination, sum(bytes) AS bytes FROM net.flows\nWHERE $__timeFilter(time) AND ('__all__' IN (${site:singlequote}) OR site IN (${site:singlequote})) GROUP BY destination ORDER BY bytes DESC LIMIT 15",
+            "refId": "A"
+          }
+        ],
+        "title": "Top talkers - destination (raw net.flows)",
+        "type": "bargauge"
+      },
+      {
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "clickhouse-lake"
+        },
+        "description": "",
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": [
+            {
+              "matcher": {
+                "id": "byName",
+                "options": "bytes"
+              },
+              "properties": [
+                {
+                  "id": "unit",
+                  "value": "decbytes"
+                }
+              ]
+            }
+          ]
+        },
+        "gridPos": {
+          "h": 10,
+          "w": 8,
+          "x": 16,
+          "y": 8
+        },
+        "id": 5,
+        "options": {},
+        "pluginVersion": "13.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "grafana-clickhouse-datasource",
+              "uid": "clickhouse-lake"
+            },
+            "editorType": "sql",
+            "format": 1,
+            "pluginVersion": "4.23.4",
+            "queryType": "table",
+            "rawSql": "SELECT src_ip, dst_ip, dst_port, protocol, sum(bytes) AS bytes, sum(packets) AS packets, count() AS flows\nFROM net.flows WHERE $__timeFilter(time) AND ('__all__' IN (${site:singlequote}) OR site IN (${site:singlequote}))\nGROUP BY src_ip, dst_ip, dst_port, protocol ORDER BY bytes DESC LIMIT 50",
+            "refId": "A"
+          }
+        ],
+        "title": "Top conversations (raw net.flows)",
+        "type": "table"
+      },
+      {
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "clickhouse-lake"
+        },
+        "description": "Sum over clients of each client's hourly average rate. Client ids are HMAC pseudonyms (c-...).",
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "fillOpacity": 10,
+              "lineWidth": 2,
+              "showPoints": "never",
+              "stacking": {
+                "mode": "none"
+              }
+            },
+            "unit": "Bps"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 18
+        },
+        "id": 6,
+        "options": {
+          "legend": {
+            "calcs": [
+              "mean",
+              "max"
+            ],
+            "displayMode": "table",
+            "placement": "bottom"
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "desc"
+          }
+        },
+        "pluginVersion": "13.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "grafana-clickhouse-datasource",
+              "uid": "clickhouse-lake"
+            },
+            "editorType": "sql",
+            "format": 0,
+            "pluginVersion": "4.23.4",
+            "queryType": "timeseries",
+            "rawSql": "SELECT hour AS t, if(metric = 'unpoller_client_receive_rate_bytes', 'rx', 'tx') AS direction, sum(value_sum / samples) AS rate\nFROM metrics.unpoller_hour\nWHERE $__timeFilter(hour) AND ('__all__' IN (${site:singlequote}) OR site IN (${site:singlequote})) AND metric IN ('unpoller_client_receive_rate_bytes', 'unpoller_client_transmit_rate_bytes')\nGROUP BY t, direction ORDER BY t",
+            "refId": "A"
+          }
+        ],
+        "title": "UniFi clients - total rx / tx rate (hourly avg, rollup metrics.unpoller_hour)",
+        "type": "timeseries"
+      },
+      {
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "clickhouse-lake"
+        },
+        "description": "",
+        "fieldConfig": {
+          "defaults": {},
+          "overrides": [
+            {
+              "matcher": {
+                "id": "byRegexp",
+                "options": "avg_.*"
+              },
+              "properties": [
+                {
+                  "id": "unit",
+                  "value": "Bps"
+                }
+              ]
+            }
+          ]
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 12,
+          "y": 18
+        },
+        "id": 7,
+        "options": {},
+        "pluginVersion": "13.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "grafana-clickhouse-datasource",
+              "uid": "clickhouse-lake"
+            },
+            "editorType": "sql",
+            "format": 1,
+            "pluginVersion": "4.23.4",
+            "queryType": "table",
+            "rawSql": "SELECT target AS client, site,\n       sumIf(value_sum, metric = 'unpoller_client_receive_rate_bytes') / greatest(sumIf(samples, metric = 'unpoller_client_receive_rate_bytes'), 1) AS avg_rx,\n       sumIf(value_sum, metric = 'unpoller_client_transmit_rate_bytes') / greatest(sumIf(samples, metric = 'unpoller_client_transmit_rate_bytes'), 1) AS avg_tx\nFROM metrics.unpoller_hour\nWHERE $__timeFilter(hour) AND ('__all__' IN (${site:singlequote}) OR site IN (${site:singlequote})) AND metric IN ('unpoller_client_receive_rate_bytes', 'unpoller_client_transmit_rate_bytes')\nGROUP BY client, site ORDER BY avg_rx + avg_tx DESC LIMIT 25",
+            "refId": "A"
+          }
+        ],
+        "title": "Top UniFi clients by rx+tx (avg over range)",
+        "type": "table"
+      },
+      {
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "clickhouse-lake"
+        },
+        "description": "",
+        "fieldConfig": {
+          "defaults": {
+            "custom": {
+              "drawStyle": "line",
+              "fillOpacity": 0,
+              "lineWidth": 1,
+              "showPoints": "never",
+              "stacking": {
+                "mode": "none"
+              }
+            },
+            "max": 1,
+            "min": 0,
+            "unit": "percentunit"
+          },
+          "overrides": []
+        },
+        "gridPos": {
+          "h": 8,
+          "w": 24,
+          "x": 0,
+          "y": 26
+        },
+        "id": 8,
+        "options": {
+          "legend": {
+            "calcs": [
+              "mean",
+              "max"
+            ],
+            "displayMode": "table",
+            "placement": "right"
+          },
+          "tooltip": {
+            "mode": "multi",
+            "sort": "desc"
+          }
+        },
+        "pluginVersion": "13.3.1",
+        "targets": [
+          {
+            "datasource": {
+              "type": "grafana-clickhouse-datasource",
+              "uid": "clickhouse-lake"
+            },
+            "editorType": "sql",
+            "format": 0,
+            "pluginVersion": "4.23.4",
+            "queryType": "timeseries",
+            "rawSql": "SELECT toStartOfInterval(time, INTERVAL 5 MINUTE) AS t, target AS device, avg(value) AS cpu\nFROM metrics.unpoller_samples\nWHERE $__timeFilter(time) AND ('__all__' IN (${site:singlequote}) OR site IN (${site:singlequote})) AND metric = 'unpoller_device_cpu_utilization_ratio'\nGROUP BY t, device ORDER BY t",
+            "refId": "A"
+          }
+        ],
+        "title": "UniFi device CPU (5-min samples, metrics.unpoller_samples)",
+        "type": "timeseries"
+      }
+    ],
+    "refresh": "5m",
+    "schemaVersion": 41,
+    "tags": [
+      "data-lake",
+      "clickhouse",
+      "op-1065",
+      "network"
+    ],
+    "templating": {
+      "list": [
+        {
+          "allValue": "'__all__'",
+          "current": {
+            "text": [
+              "All"
+            ],
+            "value": [
+              "$__all"
+            ]
+          },
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "definition": "SELECT DISTINCT site FROM (SELECT site FROM net.host_bytes_hour WHERE hour > now() - INTERVAL 30 DAY UNION ALL SELECT site FROM metrics.unpoller_hour WHERE hour > now() - INTERVAL 30 DAY) ORDER BY site",
+          "description": "Site label from flows / unpoller.",
+          "hide": 0,
+          "includeAll": true,
+          "label": "Site",
+          "multi": true,
+          "name": "site",
+          "query": {
+            "editorType": "sql",
+            "format": 1,
+            "pluginVersion": "4.23.4",
+            "queryType": "table",
+            "rawSql": "SELECT DISTINCT site FROM (SELECT site FROM net.host_bytes_hour WHERE hour > now() - INTERVAL 30 DAY UNION ALL SELECT site FROM metrics.unpoller_hour WHERE hour > now() - INTERVAL 30 DAY) ORDER BY site"
+          },
+          "refresh": 2,
+          "sort": 1,
+          "type": "query"
+        }
+      ]
+    },
+    "time": {
+      "from": "now-24h",
+      "to": "now"
+    },
+    "timezone": "browser",
+    "title": "Lake â€“ Network",
+    "uid": "lake-network",
+    "version": 1
+  },
+  "folderUid": "data-lake",
+  "overwrite": true
+}

@@ -1,0 +1,59 @@
+# /etc/systemd/system/owui-ops-relay.service  (owui-a AND owui-b)  OP #1055 DRAFT, NOT DEPLOYED
+# Forwards the Open WebUI "Systems Admin (SSH)" tool's unix socket to the ops-broker on ollama-1.
+# Modelled on burp-mcp-tunnel.service on ollama-1.
+#
+# Contract with the open-webui container (compose/unit seat MUST add this bind mount):
+#     -v /run/owui-ops-relay:/app/backend/data/ops-socket
+# so the Tool's hardcoded path /app/backend/data/ops-socket/broker.sock is this relay's socket.
+# The Tool code stays unchanged. RuntimeDirectoryPreserve keeps the mount source alive across relay restarts.
+#
+# Prereqs on this node:
+#   useradd --system --home-dir /var/lib/owui-ops-relay --create-home --shell /usr/sbin/nologin owui-ops-relay
+#   /var/lib/owui-ops-relay/.ssh/id_ecdsa       0600 owui-ops-relay  (from Vault, PROPOSED kv/openwebui/ops-relay/<node>)
+#   /var/lib/owui-ops-relay/.ssh/known_hosts    0644 root            (ollama-1 host key, checked against the
+#                                                                     Codex Registry/CI pin, NEVER blind-accepted)
+[Unit]
+Description=Open WebUI Systems Admin broker relay to ollama-1 (OP #1055)
+After=network-online.target
+Wants=network-online.target
+Before=open-webui.service
+
+[Service]
+User=owui-ops-relay
+Group=owui-ops-relay
+RuntimeDirectory=owui-ops-relay
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+ExecStartPre=/usr/bin/rm -f /run/owui-ops-relay/broker.sock
+ExecStart=/usr/bin/ssh -N -F /dev/null \
+  -i /var/lib/owui-ops-relay/.ssh/id_ecdsa -o IdentitiesOnly=yes -o BatchMode=yes \
+  -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/var/lib/owui-ops-relay/.ssh/known_hosts \
+  -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+  -o StreamLocalBindUnlink=yes -o StreamLocalBindMask=0177 \
+  -L /run/owui-ops-relay/broker.sock:/run/broker.sock \
+  owui-ops-relay@10.1.0.44
+Restart=always
+RestartSec=15
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+CapabilityBoundingSet=
+ReadOnlyPaths=/var/lib/owui-ops-relay
+
+[Install]
+WantedBy=multi-user.target
+
+# Notes
+# - Remote path is /run/broker.sock because the ollama-1 side chroots the relay user to /srv/owui-ops-relay
+#   (real path /srv/owui-ops-relay/run/broker.sock).
+# - Socket mode 0600 owned by owui-ops-relay: the container's root (no userns remap) can still connect;
+#   nothing else on the node can.
+# - Health: keepalived does not watch this. Add a node check (e.g. a timer sending
+#   {"action":"diagnostic","host":"ollama1","check":"uptime"} to the socket) and alert on failure,
+#   or accept that the tool fails on one node only while Restart= recovers it.

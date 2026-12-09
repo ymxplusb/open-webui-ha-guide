@@ -1,0 +1,21 @@
+# /etc/systemd/system/owui-ops-relay.socket  (owui-a AND owui-b)  OP #1055 v2
+# The Open WebUI "Systems Admin (SSH)" Tool connects to /app/backend/data/ops-socket/broker.sock, which is
+# /run/owui-ops-relay/broker.sock on the host (compose bind: /run/owui-ops-relay -> /app/backend/data/ops-socket).
+# Each connection starts one owui-ops-relay@.service: an SSH session to ollama-1 whose forced command pipes it
+# to the broker socket there. One JSON request + one JSON reply per connection (the broker's own protocol).
+[Unit]
+Description=Open WebUI Systems Admin broker relay socket (OP #1055)
+Before=open-webui.service
+
+[Socket]
+ListenStream=/run/owui-ops-relay/broker.sock
+Accept=yes
+SocketUser=root
+SocketGroup=root
+SocketMode=0600
+DirectoryMode=0700
+RemoveOnStop=yes
+MaxConnections=16
+
+[Install]
+WantedBy=sockets.target

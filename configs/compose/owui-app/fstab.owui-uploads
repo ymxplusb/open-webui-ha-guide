@@ -1,0 +1,3 @@
+# Append to /etc/fstab on owui-a (.166) and owui-b (.167). OP #1055, ruling D2. owui-db = 10.1.0.168.
+# hard + nfsvers=4.2 per ruling; nosuid/nodev/noexec: the share only ever holds user uploads.
+10.1.0.168:/srv/owui-uploads  /srv/owui-uploads  nfs  nfsvers=4.2,hard,proto=tcp,timeo=600,retrans=2,noatime,nosuid,nodev,noexec,_netdev,x-systemd.mount-timeout=30  0  0

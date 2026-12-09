@@ -1,0 +1,633 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "description": "Wazuh/Graylog security events in the ClickHouse data lake (siem.*).",
+  "editable": true,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "asDropdown": true,
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [
+        "data-lake"
+      ],
+      "title": "Data Lake",
+      "type": "dashboards"
+    }
+  ],
+  "panels": [
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {},
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT count() AS events FROM siem.ocsf_events WHERE $__timeFilter(time) AND ('__all__' IN (${source:singlequote}) OR source IN (${source:singlequote})) AND severity_id IN (${severity:csv})",
+          "refId": "A"
+        }
+      ],
+      "title": "Events in range",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 100
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "id": 2,
+      "options": {},
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT count() AS events FROM siem.ocsf_events WHERE $__timeFilter(time) AND ('__all__' IN (${source:singlequote}) OR source IN (${source:singlequote})) AND severity_id IN (${severity:csv}) AND severity_id >= 4",
+          "refId": "A"
+        }
+      ],
+      "title": "High / Critical / Fatal events",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "id": 3,
+      "options": {},
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT uniqExact(actor) AS agents FROM siem.ocsf_events WHERE $__timeFilter(time) AND ('__all__' IN (${source:singlequote}) OR source IN (${source:singlequote})) AND severity_id IN (${severity:csv}) AND actor != ''",
+          "refId": "A"
+        }
+      ],
+      "title": "Distinct agents",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "id": 4,
+      "options": {},
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT uniqExact(rule_id) AS rules FROM siem.ocsf_events WHERE $__timeFilter(time) AND ('__all__' IN (${source:singlequote}) OR source IN (${source:singlequote})) AND severity_id IN (${severity:csv}) AND rule_id != ''",
+          "refId": "A"
+        }
+      ],
+      "title": "Distinct rules",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "Raw Distributed table siem.ocsf_events; OCSF severity_id 0-6.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "id": 5,
+      "options": {
+        "legend": {
+          "calcs": [
+            "sum"
+          ],
+          "displayMode": "table",
+          "placement": "right"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "pluginVersion": "4.23.4",
+          "queryType": "timeseries",
+          "rawSql": "SELECT toStartOfInterval(time, INTERVAL ${bucket}) AS t, multiIf(severity_id=0,'0 Unknown',severity_id=1,'1 Informational',severity_id=2,'2 Low',severity_id=3,'3 Medium',severity_id=4,'4 High',severity_id=5,'5 Critical','6 Fatal') AS severity, count() AS events\nFROM siem.ocsf_events WHERE $__timeFilter(time) AND ('__all__' IN (${source:singlequote}) OR source IN (${source:singlequote})) AND severity_id IN (${severity:csv})\nGROUP BY t, severity ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "title": "Events per bucket by OCSF severity",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "Wazuh rule.level (0-15) read from the raw JSON column.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      },
+      "id": 6,
+      "options": {
+        "legend": {
+          "calcs": [
+            "sum"
+          ],
+          "displayMode": "table",
+          "placement": "right"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "pluginVersion": "4.23.4",
+          "queryType": "timeseries",
+          "rawSql": "SELECT toStartOfInterval(time, INTERVAL ${bucket}) AS t, concat('level ', leftPad(toString(toUInt8OrZero(toString(raw.rule.level))), 2, '0')) AS level, count() AS alerts\nFROM siem.ocsf_events WHERE $__timeFilter(time) AND ('__all__' IN (${source:singlequote}) OR source IN (${source:singlequote})) AND severity_id IN (${severity:csv}) AND source = 'wazuh_alerts'\nGROUP BY t, level ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "title": "Wazuh alerts per bucket by rule level",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "Hourly rollup (SummingMergeTree; partial rows are summed at query time). Not filtered by severity: the rollup has no severity column.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "id": 7,
+      "options": {
+        "legend": {
+          "calcs": [
+            "sum"
+          ],
+          "displayMode": "table",
+          "placement": "right"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 0,
+          "pluginVersion": "4.23.4",
+          "queryType": "timeseries",
+          "rawSql": "SELECT hour AS t, source, sum(events) AS events\nFROM siem.alerts_rule_hour WHERE $__timeFilter(hour) AND ('__all__' IN (${source:singlequote}) OR source IN (${source:singlequote}))\nGROUP BY t, source ORDER BY t",
+          "refId": "A"
+        }
+      ],
+      "title": "Events per hour by source (rollup siem.alerts_rule_hour)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "Counts from the hourly rollup; description and level looked up from raw events.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 20
+      },
+      "id": 8,
+      "options": {},
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT r.rule_id AS rule, d.description AS description, d.max_level AS wazuh_level, r.events AS events\nFROM (SELECT rule_id, sum(events) AS events FROM siem.alerts_rule_hour\n      WHERE $__timeFilter(hour) AND rule_id != '' AND ('__all__' IN (${source:singlequote}) OR source IN (${source:singlequote}))\n      GROUP BY rule_id ORDER BY events DESC LIMIT 25) AS r\nLEFT JOIN (SELECT rule_id, any(toString(raw.rule.description)) AS description, max(toUInt8OrZero(toString(raw.rule.level))) AS max_level\n      FROM siem.ocsf_events WHERE $__timeFilter(time) AND rule_id != '' GROUP BY rule_id) AS d USING (rule_id)\nORDER BY events DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Top rules",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 20
+      },
+      "id": 9,
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [],
+          "fields": "",
+          "values": true
+        },
+        "showUnfilled": true,
+        "valueMode": "color"
+      },
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT actor AS agent, count() AS events FROM siem.ocsf_events\nWHERE $__timeFilter(time) AND ('__all__' IN (${source:singlequote}) OR source IN (${source:singlequote})) AND severity_id IN (${severity:csv}) AND actor != '' GROUP BY agent ORDER BY events DESC LIMIT 20",
+          "refId": "A"
+        }
+      ],
+      "title": "Top agents",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse-lake"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 30
+      },
+      "id": 10,
+      "options": {},
+      "pluginVersion": "13.3.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse-lake"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT time, source, multiIf(severity_id=0,'0 Unknown',severity_id=1,'1 Informational',severity_id=2,'2 Low',severity_id=3,'3 Medium',severity_id=4,'4 High',severity_id=5,'5 Critical','6 Fatal') AS severity, toUInt8OrZero(toString(raw.rule.level)) AS wazuh_level, actor AS agent, rule_id,\n       toString(raw.rule.description) AS description, src_ip, dst_ip\nFROM siem.ocsf_events\nWHERE $__timeFilter(time) AND ('__all__' IN (${source:singlequote}) OR source IN (${source:singlequote})) AND severity_id IN (${severity:csv}) AND (severity_id >= 4 OR (source = 'wazuh_alerts' AND toUInt8OrZero(toString(raw.rule.level)) >= 10))\nORDER BY time DESC LIMIT 200",
+          "refId": "A"
+        }
+      ],
+      "title": "Latest high-severity events (OCSF >= High or Wazuh level >= 10)",
+      "type": "table"
+    }
+  ],
+  "refresh": "5m",
+  "schemaVersion": 41,
+  "tags": [
+    "data-lake",
+    "clickhouse",
+    "op-1065",
+    "siem"
+  ],
+  "templating": {
+    "list": [
+      {
+        "allValue": "'__all__'",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "clickhouse-lake"
+        },
+        "definition": "SELECT DISTINCT source FROM siem.alerts_rule_hour WHERE hour > now() - INTERVAL 30 DAY ORDER BY source",
+        "description": "Event source (wazuh_alerts, graylog_security, ...).",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Source",
+        "multi": true,
+        "name": "source",
+        "query": {
+          "editorType": "sql",
+          "format": 1,
+          "pluginVersion": "4.23.4",
+          "queryType": "table",
+          "rawSql": "SELECT DISTINCT source FROM siem.alerts_rule_hour WHERE hour > now() - INTERVAL 30 DAY ORDER BY source"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": "0,1,2,3,4,5,6",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "description": "OCSF severity_id filter for raw-table panels.",
+        "hide": 0,
+        "includeAll": true,
+        "label": "OCSF severity",
+        "multi": true,
+        "name": "severity",
+        "options": [
+          {
+            "selected": false,
+            "text": "Unknown",
+            "value": "0"
+          },
+          {
+            "selected": false,
+            "text": "Informational",
+            "value": "1"
+          },
+          {
+            "selected": false,
+            "text": "Low",
+            "value": "2"
+          },
+          {
+            "selected": false,
+            "text": "Medium",
+            "value": "3"
+          },
+          {
+            "selected": false,
+            "text": "High",
+            "value": "4"
+          },
+          {
+            "selected": false,
+            "text": "Critical",
+            "value": "5"
+          },
+          {
+            "selected": false,
+            "text": "Fatal",
+            "value": "6"
+          }
+        ],
+        "query": "Unknown : 0,Informational : 1,Low : 2,Medium : 3,High : 4,Critical : 5,Fatal : 6",
+        "type": "custom"
+      },
+      {
+        "current": {
+          "text": "1 hour",
+          "value": "1 HOUR"
+        },
+        "description": "Time bucket for raw-table charts. Rollup charts are always hourly.",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Bucket",
+        "multi": false,
+        "name": "bucket",
+        "options": [
+          {
+            "selected": false,
+            "text": "10 minutes",
+            "value": "10 MINUTE"
+          },
+          {
+            "selected": false,
+            "text": "1 hour",
+            "value": "1 HOUR"
+          },
+          {
+            "selected": false,
+            "text": "1 day",
+            "value": "1 DAY"
+          }
+        ],
+        "query": "10 minutes : 10 MINUTE,1 hour : 1 HOUR,1 day : 1 DAY",
+        "type": "custom"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "title": "Lake – SIEM",
+  "uid": "lake-siem",
+  "version": 0
+}

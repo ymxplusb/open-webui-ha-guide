@@ -1,0 +1,31 @@
+{
+  "_note": "Exported read-only from the live Postgres config of Open WebUI v0.13.4 (owui-db .168) on 2026-11-24 for OP #1074. Secrets replaced by <secret: vault-path#field>; never commit a filled copy. Index order is load-bearing: OLLAMA_API_CONFIGS is keyed by position.",
+  "ENABLE_OLLAMA_API": true,
+  "OLLAMA_BASE_URLS": [
+    "https://owui-sidecars.int.example.internal:8443/ollama",
+    "http://10.1.2.220:11434",
+    "http://10.1.2.221:11434",
+    "http://10.1.2.20:11434"
+  ],
+  "OLLAMA_API_CONFIGS": {
+    "0": {
+      "enable": true,
+      "model_ids": []
+    },
+    "1": {
+      "enable": true,
+      "model_ids": []
+    },
+    "2": {
+      "enable": true,
+      "model_ids": []
+    },
+    "3": {
+      "enable": true,
+      "tags": [],
+      "prefix_id": "",
+      "model_ids": [],
+      "connection_type": "local"
+    }
+  }
+}

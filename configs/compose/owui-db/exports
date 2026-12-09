@@ -1,0 +1,14 @@
+# /etc/exports.d/owui-uploads.exports on owui-db (OP #1055, ruling D2). DRAFT - nothing deployed.
+# rw to owui-a (10.1.0.166) and owui-b (10.1.0.167) ONLY. No wildcard, no subnet.
+#
+# root_squash is NOT turned off. Open WebUI runs as uid 0 inside the container (verified on .44 2026-11-23:
+# Config.User "0:0", `id -u` = 0; vendor Dockerfile v0.13.4 ARG UID=0 line 24), so every upload write arrives
+# as root. Instead of no_root_squash, all_squash maps EVERY client uid - root included - to the dedicated local
+# account owui-uploads (uid/gid 10055 [G: pick a free id on owui-db]), which owns /srv/owui-uploads.
+# This works because LocalStorageProvider (storage/provider.py v0.13.4 lines 63-103) only creates, reads,
+# lists and deletes files: no chown/chmod. A root on owui-a/b therefore cannot plant root-owned/setuid files.
+#
+# sync: an upload is on owui-db's disk before the write returns (HA; a node can die mid-request).
+# no_subtree_check: the export is a whole directory tree of its own; avoids rename stale handles.
+# sec=sys: same trust model as the rest of DevNet; krb5p would need AD Kerberos on all three VMs (not drafted).
+/srv/owui-uploads 10.1.0.166(rw,sync,no_subtree_check,all_squash,anonuid=10055,anongid=10055,sec=sys) 10.1.0.167(rw,sync,no_subtree_check,all_squash,anonuid=10055,anongid=10055,sec=sys)

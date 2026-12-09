@@ -1,0 +1,143 @@
+# owui-db - Postgres 16 + pgvector and Redis 7 for the Open WebUI HA pair (OP #1055)
+# D2 (James): NO MinIO. Uploads are an NFS export from this VM (/srv/owui-uploads, nfs-kernel-server on the
+# host, not a container) - see ./exports and ./nfs-notes.md.
+# DRAFT - nothing deployed. Placeholders: OWUI_DB_IP (in .env next to this file).
+# Secrets come from ./secrets.env (0600 root:root, rendered from Vault at deploy; template: secrets.env.template).
+#
+# NETWORKING - why network_mode: host and not "ports:"
+#   Docker-published ports are DNAT'd in the DOCKER chain BEFORE ufw's INPUT rules, so a
+#   "ports: OWUI_DB_IP:5432:5432" mapping is reachable from the whole VLAN no matter what ufw says.
+#   ollama-1 runs Open WebUI with --network host today, so ufw is what really filters. Same here:
+#   each daemon binds OWUI_DB_IP + 127.0.0.1 itself, and ufw allows 5432/6379 only from
+#   OWUI_A_IP and OWUI_B_IP (.166/.167); NFS 2049/tcp likewise (nfs-notes.md).
+#
+# DATA: /srv/postgres (999:999), /srv/redis (999:999); /srv/owui-uploads is the NFS export (nfs-notes.md)
+
+name: owui-db
+
+services:
+  postgres:
+    # D2: >= 2 weeks old. pgvector/pgvector:0.8.6-pg16-bookworm, Docker Hub index digest read 2026-11-23,
+    # tag last pushed 2026-08-13 (0.8.7 tags were re-pushed 2026-11-12, too new).
+    image: pgvector/pgvector:0.8.6-pg16-bookworm@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
+    container_name: owui-postgres
+    network_mode: host
+    restart: unless-stopped
+    env_file: [./secrets.env]          # POSTGRES_PASSWORD (superuser); app role created by init script
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: postgres
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=peer --data-checksums"
+    shm_size: 1g                       # parallel query / dynamic shared memory; docker default 64 MB is too small
+    stop_grace_period: 60s
+    volumes:
+      - /srv/postgres/data:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro   # 01-openwebui.sh: CREATE ROLE openwebui / DATABASE openwebui / CREATE EXTENSION vector
+    command:
+      - postgres
+      - -c
+      - listen_addresses=${OWUI_DB_IP},127.0.0.1
+      - -c
+      - port=5432
+      # --- sized for 4 vCPU / 16 GB, 2 Open WebUI instances (see connection math in out/tars-compose.md) ---
+      - -c
+      - max_connections=120
+      - -c
+      - superuser_reserved_connections=5
+      - -c
+      - shared_buffers=4GB
+      - -c
+      - effective_cache_size=12GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=1GB        # pgvector HNSW/IVFFlat index builds
+      - -c
+      - wal_buffers=16MB
+      - -c
+      - min_wal_size=1GB
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - random_page_cost=1.1            # vSAN SSD
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - max_worker_processes=4
+      - -c
+      - max_parallel_workers=4
+      - -c
+      - max_parallel_workers_per_gather=2
+      - -c
+      - max_parallel_maintenance_workers=2
+      - -c
+      - huge_pages=try
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - idle_in_transaction_session_timeout=300000
+      - -c
+      - log_min_duration_statement=1000
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    logging:
+      driver: json-file
+      options: {max-size: "50m", max-file: "5"}
+
+  redis:
+    # D2: >= 2 weeks old. redis:7.4.11-bookworm, Docker Hub index digest read 2026-11-23, tag last pushed 2026-10-21
+    # (7.4.12 was pushed 2026-11-05, too new).
+    image: redis:7.4.11-bookworm@sha256:44960b3100c48159a66d28c18b0588c193492e25f7551d60e51dd464fc3eca5b
+    container_name: owui-redis
+    network_mode: host
+    restart: unless-stopped
+    user: "999:999"                    # redis user in the official image; /srv/redis must be owned 999:999
+    env_file: [./secrets.env]          # REDIS_PASSWORD
+    # requirepass is written to a tmpfs include file so the password never appears in argv
+    # (ps / docker inspect show only the literal "$REDIS_PASSWORD" string, never the value).
+    tmpfs:
+      - /run/redis:mode=0700,uid=999,gid=999,size=1m
+    command:
+      - sh
+      - -c
+      - >-
+        umask 077 &&
+        printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /run/redis/auth.conf &&
+        exec redis-server
+        --bind ${OWUI_DB_IP} 127.0.0.1
+        --port 6379
+        --protected-mode yes
+        --include /run/redis/auth.conf
+        --include /usr/local/etc/redis/users.acl.conf
+        --appendonly yes
+        --appendfsync everysec
+        --dir /data
+        --maxmemory 1gb
+        --maxmemory-policy noeviction
+        --tcp-keepalive 60
+    volumes:
+      - /srv/redis/data:/data
+      # OP #1096: persistent redis_exporter ACL user (0600 999:999, SHA-256 hash only, no plaintext).
+      # requirepass (default user) is untouched; 'user' lines in an included config coexist with it.
+      - ./redis-users.acl.conf:/usr/local/etc/redis/users.acl.conf:ro
+    healthcheck:
+      # REDISCLI_AUTH keeps the password out of redis-cli argv
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli -h 127.0.0.1 -p 6379 ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    logging:
+      driver: json-file
+      options: {max-size: "20m", max-file: "5"}

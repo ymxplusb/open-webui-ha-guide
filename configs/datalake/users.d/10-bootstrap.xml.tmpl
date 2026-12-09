@@ -1,0 +1,5 @@
+<!-- Replace hashes from Vault render; restrict default to loopback with a nonempty random hash. -->
+<clickhouse><users>
+  <default><password_sha256_hex>DEFAULT_DISABLED_SHA256_HEX</password_sha256_hex><networks><ip>127.0.0.1</ip><ip>::1</ip></networks></default>
+  <lake_bootstrap><password_sha256_hex>BOOTSTRAP_SHA256_HEX</password_sha256_hex><networks><ip>127.0.0.1</ip><ip>CHDL_ADMIN_CIDR</ip></networks><access_management>1</access_management></lake_bootstrap>
+</users></clickhouse>

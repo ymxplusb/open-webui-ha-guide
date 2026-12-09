@@ -1,0 +1,24 @@
+# Render secret env file and replace image tag with resolved sha256 digest before deployment.
+# Place on ollama-1 only after cutover; ingress /clickhouse must rewrite to /mcp.
+services:
+  clickhouse-mcp:
+    image: ghcr.io/clickhouse/mcp-clickhouse:v0.7.0
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    env_file: /run/secrets/lake-mcp.env
+    environment:
+      CLICKHOUSE_HOST: chdl-1.int.example.internal
+      CLICKHOUSE_PORT: '8443'
+      CLICKHOUSE_USER: svc_lake_mcp
+      CLICKHOUSE_SECURE: 'true'
+      CLICKHOUSE_VERIFY: 'true'
+      CLICKHOUSE_CA_CERT: /run/secrets/int-EXAMPLE-CA.pem
+      CLICKHOUSE_MCP_SERVER_TRANSPORT: http
+      CLICKHOUSE_MCP_BIND_HOST: 127.0.0.1
+      CLICKHOUSE_MCP_BIND_PORT: '8000'
+      CLICKHOUSE_MCP_ALLOWED_HOSTS: owui-sidecars.int.example.internal:8443,owui-sidecars.int.example.internal
+      CLICKHOUSE_MCP_ALLOWED_ORIGINS: https://owui-sidecars.int.example.internal:8443
+    volumes:
+      - /etc/pki/int-EXAMPLE-CA.pem:/run/secrets/int-EXAMPLE-CA.pem:ro
+    network_mode: host

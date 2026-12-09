@@ -1,0 +1,462 @@
+{
+  "_note": "Exported read-only from the live Postgres config of Open WebUI v0.13.4 (owui-db .168) on 2026-11-24 for OP #1074. Secrets replaced by <secret: vault-path#field>; never commit a filled copy. POST body for /api/v1/configs/tool_servers is {\"TOOL_SERVER_CONNECTIONS\": [...]}.",
+  "TOOL_SERVER_CONNECTIONS": [
+    {
+      "url": "https://git.int.example.internal/api/v4/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/openwebui/user-labadmin/gitlab#token>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "gitlab",
+        "name": "GitLab",
+        "description": "READ-WRITE, no confirm step (James 2026-11-04). GitLab MCP as labadmin (his own permissions, PAT openwebui-test-2026-11-04, scope mcp). Visible to James only. All 35 tools."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://sonar.int.example.internal/mcp-rw",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/openwebui/user-labadmin/sonarqube#token>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "sonarqube",
+        "name": "SonarQube",
+        "description": "READ-WRITE, no confirm step (James 2026-11-04). SonarQube /mcp-rw as labadmin (SonarQube login james58593, his own permissions). Visible to James only."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://graylog.int.example.internal/api/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "none",
+      "forward_cookies": false,
+      "headers": {
+        "Authorization": "<secret: creds/apps/claude-code/mcp/graylog#headers_json.Authorization>"
+      },
+      "key": "",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "graylog",
+        "name": "Graylog",
+        "description": "Graylog MCP as labadmin (Admin, all streams). Visible to James only."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://openproject.int.example.internal/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/openwebui/user-labadmin/openproject#token>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "openproject",
+        "name": "OpenProject",
+        "description": "READ-WRITE, no confirm step (James 2026-11-04). OpenProject MCP as labadmin (his own permissions, admin). Visible to James only. All tools."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://graph.int.example.internal/mcp-rw",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": {
+        "X-Grafana-Service-Account-Token": "<secret: creds/apps/openwebui/user-labadmin/grafana#token>"
+      },
+      "key": "<secret: creds/apps/mcp-gateway/grafana-rw#mcp_bearer>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "grafana",
+        "name": "Grafana",
+        "description": "READ-WRITE, no confirm step (James 2026-11-04). Grafana /mcp-rw using service account openwebui-labadmin (Admin, James's role) via X-Grafana-Service-Account-Token. Visible to James only."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://docs.mcp.cloudflare.com/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "none",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "*",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "cloudflare_docs",
+        "name": "Cloudflare Docs",
+        "description": "Public Cloudflare developer documentation search (docs.mcp.cloudflare.com, no auth, no account access). Read-only. OP #499."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://mcp.cloudflare.com/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/cloudflare/mcp-openwebui#api_token>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "*",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "cloudflare",
+        "name": "Cloudflare API",
+        "description": "Cloudflare API MCP (mcp.cloudflare.com, code mode: search/execute/docs/whoami), open to all users (James 2026-11-05, OP #536). Runs on James's own user API token (Vault creds/apps/cloudflare/mcp-openwebui#api_token), so Cloudflare records every call as James. Zone rights are read-only today: every zone reports only :read permissions."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/burp",
+      "path": "openapi.json",
+      "type": "openapi",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/burp-mcp#api_key>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "burp",
+        "name": "Burp Suite",
+        "description": "Burp Suite Pro MCP on WinDesk3 via ssh forward + mcpo on ollama-1 (OP #498), open to all users (James 2026-11-05, OP #536). Offensive tool that can send traffic to any address WinDesk3 reaches: the /dast refusal list (production, canary, lab, Vault, vCenter, GitLab) is NOT enforced here."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "http://10.1.2.202:8123/api/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/homeassistant/openwebui#token>",
+      "config": {
+        "enable": true,
+        "access_grants": []
+      },
+      "info": {
+        "id": "home-assistant",
+        "name": "Home Assistant",
+        "description": "Home Assistant via MCP (Assist API, exposed entities only). OP #538"
+      }
+    },
+    {
+      "url": "https://bolt-demo.influencedigital.com/api/mcp",
+      "path": "openapi.json",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/claude-code/mcp/bolt#headers_json.Authorization|strip-bearer>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "*",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "bolt",
+        "name": "Bolt",
+        "description": ""
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://cortex-1.int.example.internal/mcp",
+      "path": "openapi.json",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/claude-code/mcp/cortex-1#headers_json.Authorization|strip-bearer>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": []
+      },
+      "info": {
+        "id": "cortex-1",
+        "name": "Cortex-1",
+        "description": "Cortex MCPs"
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://cortex-1.int.example.internal/jarvis/mcp",
+      "path": "openapi.json",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/cortex/cortex-1-chat-export#jarvis_mcp_token>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": []
+      },
+      "info": {
+        "id": "jarvis-mcp",
+        "name": "Jarvis MCP",
+        "description": ""
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/wazuh",
+      "path": "openapi.json",
+      "type": "openapi",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/wazuh/openwebui-readonly#bridge_token>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": [
+          {
+            "principal_type": "user",
+            "principal_id": "<OWUI_OIDC_APP_ID>",
+            "permission": "read"
+          }
+        ]
+      },
+      "info": {
+        "id": "wazuh",
+        "name": "Wazuh",
+        "description": "Read only Wazuh DevNet agent inventory, connection status, and manager information. Security data; restricted to James."
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/ghidra/mcp",
+      "path": "openapi.json",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/claude-code/mcp/ghidra#headers_json.Authorization|strip-bearer>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": []
+      },
+      "info": {
+        "id": "ghidra",
+        "name": "Ghidra",
+        "description": ""
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/jadx/mcp",
+      "path": "openapi.json",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/openwebui/sidecars#jadx_bearer>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": []
+      },
+      "info": {
+        "id": "jadx",
+        "name": "JADX",
+        "description": ""
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://mcp.higgsfield.ai/mcp",
+      "path": "openapi.json",
+      "type": "mcp",
+      "auth_type": "oauth_2.1",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": []
+      },
+      "info": {
+        "id": "higgsfield",
+        "name": "Higgsfield",
+        "description": "",
+        "oauth_resource_parameter": "auto",
+        "oauth_client_info": ""
+      },
+      "spec_type": "url",
+      "spec": ""
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/veeam/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/platform/veeam/bunker-mcp#mcp_bearer>",
+      "config": {
+        "enable": true,
+        "access_grants": []
+      },
+      "info": {
+        "id": "veeam-bunker",
+        "name": "Veeam Bunker",
+        "description": "Backup and recovery on Bunker"
+      }
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/kali",
+      "path": "openapi.json",
+      "type": "openapi",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/claude-code/mcp/kali#headers_json.Authorization|strip-bearer>",
+      "config": {
+        "enable": true,
+        "function_name_filter_list": "",
+        "access_grants": []
+      },
+      "info": {
+        "id": "kali",
+        "name": "Kali Linux (kali-1)",
+        "description": "Official mcp-kali-server on kali-1 (.202.23) via mcpo bridge; ADMINS ONLY (OP #1053)"
+      }
+    },
+    {
+      "url": "https://owui-sidecars.int.example.internal:8443/clickhouse/mcp",
+      "path": "",
+      "type": "mcp",
+      "auth_type": "bearer",
+      "forward_cookies": false,
+      "headers": null,
+      "key": "<secret: creds/apps/clickhouse/chdl-1#mcp_auth_token>",
+      "config": {
+        "enable": true,
+        "access_grants": [],
+        "function_name_filter_list": ""
+      },
+      "info": {
+        "id": "clickhouse",
+        "name": "ClickHouse Lake",
+        "description": "ClickHouse data lake (OP #1065): read-only queries as mcp_ro (15 s, 10k rows, quota). Admin-only."
+      },
+      "spec_type": "url",
+      "spec": ""
+    }
+  ]
+}

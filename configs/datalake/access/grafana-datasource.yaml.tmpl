@@ -1,0 +1,18 @@
+apiVersion: 1
+datasources:
+  - name: ClickHouse Lake
+    type: grafana-clickhouse-datasource
+    access: proxy
+    url: https://chdl-1.int.example.internal:8443
+    basicAuth: true
+    basicAuthUser: svc_lake_grafana
+    secureJsonData:
+      basicAuthPassword: GRAFANA_PASSWORD_FROM_VAULT
+      tlsCACert: INT_CL_CA_PEM_RENDERED
+    jsonData:
+      defaultDatabase: siem
+      protocol: http
+      secure: true
+      tlsSkipVerify: false
+      tlsAuthWithCACert: true
+    editable: false

@@ -1,0 +1,12 @@
+<!-- Render AD_DN and hostnames; validate CA chain and AD group search in staging. -->
+<clickhouse>
+  <ldap_servers>
+    <ad_dc1><host>dc1.int.example.internal</host><port>636</port><bind_dn>DOMAIN\{user_name}</bind_dn><enable_tls>yes</enable_tls><tls_minimum_protocol_version>tls1.2</tls_minimum_protocol_version><tls_require_cert>demand</tls_require_cert><tls_ca_cert_file>/etc/clickhouse-server/tls/int-EXAMPLE-CA.pem</tls_ca_cert_file></ad_dc1>
+    <ad_dc2><host>dc2.int.example.internal</host><port>636</port><bind_dn>DOMAIN\{user_name}</bind_dn><enable_tls>yes</enable_tls><tls_minimum_protocol_version>tls1.2</tls_minimum_protocol_version><tls_require_cert>demand</tls_require_cert><tls_ca_cert_file>/etc/clickhouse-server/tls/int-EXAMPLE-CA.pem</tls_ca_cert_file></ad_dc2>
+  </ldap_servers>
+  <user_directories>
+    <local_directory><path>/var/lib/clickhouse/access/</path></local_directory>
+    <ldap><server>ad_dc1</server><role_mapping><base_dn>AD_DN</base_dn><scope>subtree</scope><search_filter>(&amp;(objectClass=group)(member={user_dn}))</search_filter><attribute>CN</attribute><prefix>CH-Lake-</prefix></role_mapping></ldap>
+    <ldap><server>ad_dc2</server><role_mapping><base_dn>AD_DN</base_dn><scope>subtree</scope><search_filter>(&amp;(objectClass=group)(member={user_dn}))</search_filter><attribute>CN</attribute><prefix>CH-Lake-</prefix></role_mapping></ldap>
+  </user_directories>
+</clickhouse>

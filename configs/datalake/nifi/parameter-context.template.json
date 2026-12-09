@@ -1,0 +1,27 @@
+{
+  "name": "lake-prod",
+  "parameters": {
+    "KSEC_BOOTSTRAP": "ksec1.int.example.internal:9094,ksec2.int.example.internal:9094,ksec3.int.example.internal:9094",
+    "KSEC_TRUSTSTORE_PATH": "/opt/nifi/current/conf/lake-ksec-truststore.p12",
+    "KSEC_TRUSTSTORE_PASSWORD": "VAULT_REFERENCE_ONLY:sensitive",
+    "KSEC_NIFI_USERNAME": "svc-lake-nifi",
+    "KSEC_NIFI_PASSWORD": "VAULT_REFERENCE_ONLY:sensitive",
+    "KSEC_WAZUH_USERNAME": "svc-lake-wazuh",
+    "KSEC_WAZUH_PASSWORD": "VAULT_REFERENCE_ONLY:sensitive",
+    "KSEC_GRAYLOG_USERNAME": "svc-lake-graylog",
+    "KSEC_GRAYLOG_PASSWORD": "VAULT_REFERENCE_ONLY:sensitive",
+    "KSEC_METRICS_USERNAME": "svc-lake-unifi",
+    "KSEC_METRICS_PASSWORD": "VAULT_REFERENCE_ONLY:sensitive",
+    "GRAYLOG_API_TOKEN": "VAULT_REFERENCE_ONLY:sensitive",
+    "PROMETHEUS_READ_TOKEN": "VAULT_REFERENCE_IF_REQUIRED:sensitive",
+    "CH_HTTPS": "https://chdl-1.int.example.internal:8443",
+    "CH_INGEST_USERNAME": "svc_lake_ingest",
+    "CH_INGEST_PASSWORD": "VAULT_REFERENCE_ONLY:sensitive",
+    "CH_CA_PATH": "/opt/nifi/current/conf/int-EXAMPLE-CA.pem",
+    "TOPIC_WAZUH": "lake.wazuh.alerts.v1",
+    "TOPIC_GRAYLOG": "lake.graylog.events.v1",
+    "TOPIC_NETFLOW": "lake.unifi.flows.v1",
+    "TOPIC_METRICS": "lake.unifi.metrics.v1",
+    "TOPIC_DLQ": "lake.nifi.dlq.v1"
+  }
+}

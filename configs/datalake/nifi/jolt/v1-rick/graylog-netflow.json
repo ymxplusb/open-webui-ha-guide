@@ -1,0 +1,5 @@
+[
+  {"operation":"shift","spec":{"*":"raw.&"}},
+  {"operation":"shift","spec":{"raw":{"@":"raw","timestamp":"time","src_addr":"src_ip","dst_addr":"dst_ip","src_port":"src_port","dst_port":"dst_port","protocol":"protocol","bytes":"bytes","packets":"packets","site":"site","event_id":"event_id"}}},
+  {"operation":"default","spec":{"collector":"graylog_udm_netflow","src_port":0,"dst_port":0,"packets":0}}
+]

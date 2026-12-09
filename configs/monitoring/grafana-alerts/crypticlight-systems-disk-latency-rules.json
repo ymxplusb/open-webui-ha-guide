@@ -1,0 +1,176 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "folder": "example Systems",
+      "interval": "1m",
+      "name": "lake-1065",
+      "orgId": 1,
+      "rules": [
+        {
+          "annotations": {
+            "description": "chdl-1 (ClickHouse data lake + Keeper, OP #1065) sits on vsanDatastore with >=8 vSAN components on esxi-7 (.176.31, known slow SATA SSD groups, OP #639) across root, 750 GB data disk and VM home. Baseline at build 2026-11-24: sda 1.4 ms, sdb (ClickHouse data) 3.9 ms node_exporter avg write latency. Same accepted risk as owui-db: James ruled keep-on-vSAN-and-monitor.",
+            "summary": "chdl-1 average disk write latency above 20 ms for 10 min"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "1000 * rate(node_disk_write_time_seconds_total{instance=\"chdl-1.int.example.internal:9100\",device=~\"sd[a-z]\"}[5m]) / clamp_min(rate(node_disk_writes_completed_total{instance=\"chdl-1.int.example.internal:9100\",device=~\"sd[a-z]\"}[5m]), 1e-9)",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        20
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Alerting",
+          "for": "10m",
+          "isPaused": false,
+          "labels": {
+            "host": "chdl-1",
+            "op": "1065",
+            "severity": "warning"
+          },
+          "noDataState": "NoData",
+          "notification_settings": {
+            "receiver": "James email"
+          },
+          "title": "chdl-1 disk write latency > 20 ms (vSAN, esxi-7 components)",
+          "uid": "fg58uzxhay8zkc"
+        }
+      ]
+    },
+    {
+      "folder": "example Systems",
+      "interval": "1m",
+      "name": "owui-ha-1055",
+      "orgId": 1,
+      "rules": [
+        {
+          "annotations": {
+            "description": "owui-db (Postgres/Redis/NFS for chat.int Open WebUI HA) sits on vsanDatastore with 5 of 18 vSAN components on esxi-7 (.176.31, known slow SATA SSD groups, OP #639). Baseline at build 2026-11-24: ~4-5 ms node_exporter avg write latency; 4.2 ms synced 8 KB writes. James ruled keep-on-vSAN-and-monitor (OP #1055).",
+            "summary": "owui-db average disk write latency above 20 ms for 10 min"
+          },
+          "condition": "C",
+          "data": [
+            {
+              "datasourceUid": "P1809F7CD0C75ACF3",
+              "model": {
+                "expr": "1000 * rate(node_disk_write_time_seconds_total{instance=\"owui-db.int.example.internal:9100\",device=~\"sd[a-z]\"}[5m]) / clamp_min(rate(node_disk_writes_completed_total{instance=\"owui-db.int.example.internal:9100\",device=~\"sd[a-z]\"}[5m]), 1e-9)",
+                "instant": true,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              },
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "expression": "A",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "reducer": "last",
+                "refId": "B",
+                "type": "reduce"
+              },
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            },
+            {
+              "datasourceUid": "__expr__",
+              "model": {
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "params": [
+                        20
+                      ],
+                      "type": "gt"
+                    }
+                  }
+                ],
+                "expression": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "C",
+                "type": "threshold"
+              },
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              }
+            }
+          ],
+          "execErrState": "Alerting",
+          "for": "10m",
+          "isPaused": false,
+          "labels": {
+            "host": "owui-db",
+            "op": "1055",
+            "severity": "warning"
+          },
+          "noDataState": "NoData",
+          "title": "owui-db disk write latency > 20 ms (vSAN, esxi-7 components)",
+          "uid": "eg588shhm251cc"
+        }
+      ]
+    }
+  ]
+}

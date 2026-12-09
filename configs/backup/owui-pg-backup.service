@@ -1,0 +1,19 @@
+[Unit]
+Description=Encrypted PostgreSQL backup for Open WebUI HA (OpenProject #1055)
+Documentation=https://openproject.int.example.internal/work_packages/1055
+After=network-online.target local-fs.target docker.service
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/owui-pg-backup.sh
+SyslogIdentifier=owui-pg-backup
+UMask=0077
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+NoNewPrivileges=yes
+TimeoutStartSec=1h

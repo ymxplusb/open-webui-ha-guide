@@ -1,0 +1,22 @@
+{
+  "_note": "Exported read-only from the live Postgres config of Open WebUI v0.13.4 (owui-db .168) on 2026-11-24 for OP #1074. Secrets replaced by <secret: vault-path#field>; never commit a filled copy.",
+  "groups": [
+    {
+      "id": "02d91864-bd9d-4a41-8b08-a5a0068aae91",
+      "user_id": "c6b3f143-0183-45cb-934f-4ae3814a0bdc",
+      "name": "OpenWebUI-Users",
+      "description": "Mirror of AD group OpenWebUI-Users (who may sign in). Grants read on the Grafana/SonarQube/GitLab MCP tool servers (OP #475). Membership is manual: add a non-admin user here to give them the MCP tools.",
+      "data": {
+        "config": {
+          "share": "members"
+        }
+      },
+      "meta": null,
+      "permissions": null,
+      "created_at": 1793767217,
+      "updated_at": 1793767217,
+      "parent_group_id": null
+    }
+  ],
+  "member_counts": []
+}
