@@ -986,7 +986,7 @@ sleep 3; systemctl --no-pager --lines=5 status ssh-mcp | head -12
 ss -ltnp | grep 8765      # expect 127.0.0.1:8765 only
 
 echo
-echo "===== Run these on each machine (step 6) - one key per machine ====="
+echo "===== NEXT STEP (Prepare each machine): this install was for VM2 only. On each machine below, run its OWN prep script with this line ====="
 for n in ${names}; do
   os=$(jq -r --arg n "$n" '.hosts[$n].os' /etc/ssh-mcp/config.json)
   if [ "$os" = windows ]; then echo "$n (PowerShell as Administrator):  .\\\\prep-$n.ps1 -PublicKey '$(cat /etc/ssh-mcp/keys/$n.pub)'"
@@ -1419,7 +1419,7 @@ function render() {
   if (S.hosts.length) {
     const files = S.hosts.map(h => h.os === "windows" ? fileBlock("prep-" + h.name + ".ps1", genPrepWindows(h)) : fileBlock("prep-" + h.name + ".sh", genPrepLinux(h))).join("");
     steps.push(step("s-prep", ++n, "tgt", "Prepare each machine",
-      `<p class="why">Copy each script to its machine and run it with the line the previous step printed. It creates <code>${esc(S.exec_user)}</code> (no usable password), installs the key so it only works from VM2 (${esc(S.vm2_ip)}), and grants <b>rw</b> (sudo / Administrator) or <b>ro</b> (no sudo; Linux gets the adm and systemd-journal groups to read logs). It warns if sshd's AllowUsers/AllowGroups would refuse the account, and prints the host key fingerprints.</p>` + files +
+      `<p class="why"><b>Do not run 03-install-ssh-mcp.sh on these machines</b>: it runs on VM2 only. Each machine gets only its own <code>prep-&lt;name&gt;</code> script below. Copy each script to its machine and run it with the line the previous step printed. It creates <code>${esc(S.exec_user)}</code> (no usable password), installs the key so it only works from VM2 (${esc(S.vm2_ip)}), and grants <b>rw</b> (sudo / Administrator) or <b>ro</b> (no sudo; Linux gets the adm and systemd-journal groups to read logs). It warns if sshd's AllowUsers/AllowGroups would refuse the account, and prints the host key fingerprints.</p>` + files +
       `<p class="why" style="margin-top:12px">Back on VM2, pin each machine's host key and test:</p>` +
       fileBlock("05-pin-and-test.sh", S.hosts.map(h => "ssh-mcp-pin " + h.name).join("\n") + "\nssh-mcp-test\n") +
       `<div class="check"><b>Check:</b> <code>ssh-mcp-test</code> prints each machine's hostname with <code>"exit_code": 0</code>. Exit 255 = SSH refused: wrong key, AllowUsers, firewall, or the host key is not pinned.</div>`));
