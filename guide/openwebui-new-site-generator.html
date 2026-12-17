@@ -143,6 +143,10 @@ table.ref th{background:#f3f5f8}
   <div class="hint" style="margin-top:10px"><b>GPU nodes</b>: other machines running Ollama (e.g. GB10 / DGX Spark). Same <code>model@context</code> format. Each gets its own script, HTTPS for VM1 only, and its own Open WebUI connection.</div>
   <table class="ed" id="nodes_t"><thead><tr><th>name</th><th>FQDN</th><th>IP</th><th>models (model@ctx, ! = always hot)</th><th>chats</th><th>KV</th><th></th></tr></thead><tbody></tbody></table>
   <div class="btns"><button id="add_node">+ GPU node</button></div>
+  <div class="radio" style="margin-top:10px">
+    <label><input type="checkbox" id="speech"> Speech on VM2: Kokoro text-to-speech + Parakeet speech-to-text, on GPU</label>
+    <input type="number" id="speech_gpu" style="width:56px"> <span class="hint">(~4.5 GB VRAM, always loaded)</span>
+  </div>
   <div class="hint">Memory per model ≈ its size + context × chats of KV cache (q8_0 ≈ half of f16). Plan for every model on a card or node being loaded at once: when memory runs out Ollama unloads an idle model, even an always-hot one. Each script checks the result (<code>100% GPU</code>).</div>
 
   <h2>4. Machines the AI may SSH into</h2>
@@ -186,6 +190,7 @@ table.ref th{background:#f3f5f8}
     <button class="tab on" data-tab="setup">Setup steps</button>
     <button class="tab" data-tab="discover">Discover values</button>
     <button class="tab" data-tab="diag">Check listener</button>
+    <button class="tab" data-tab="ollama">Ollama configs</button>
   </div>
   <div id="pane-setup">
   <ul id="warn"></ul>
@@ -213,6 +218,7 @@ table.ref th{background:#f3f5f8}
     <div id="disc_scripts"></div>
   </div>
   <div id="pane-diag" hidden></div>
+  <div id="pane-ollama" hidden></div>
 </section>
 </main>
 
@@ -874,6 +880,341 @@ for spec in "${INST[@]}"; do
 done
 [ $bad = 0 ] || echo "WARNING: a model is partly on the CPU (slow): it does not fit on its card. Lower its context or chats-at-once and re-run."
 </script>
+<script type="text/plain" id="src_speech">
+#!/bin/bash
+# Run on VM2 as root, after the VM2 nginx step. Re-running is safe.
+# Speech for Open WebUI on GPU @@GPU@@ (the same versions as a working lab):
+#   TTS  Kokoro-82M  (Kokoro-FastAPI v0.10.0, uv.lock-pinned)        127.0.0.1:8880  nginx /kokoro/    ~1 GB VRAM
+#   STT  Parakeet TDT 0.6B v3 (ONNX, onnx-asr, hash-pinned venv)    127.0.0.1:8881  nginx /parakeet/  ~3.5 GB VRAM
+# Both load at start and stay loaded. Needs internet (GitHub, PyPI, Hugging Face) or a proxy for the downloads.
+set -euo pipefail
+umask 022                # STIG/CIS: root's umask is 077
+export DEBIAN_FRONTEND=noninteractive
+@@PKGENV@@
+GPU=@@GPU@@
+[ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
+U=$(nvidia-smi --query-gpu=index,uuid --format=csv,noheader | awk -F', ' -v i="$GPU" '$1==i {print $2}')
+[ -n "$U" ] || { echo "There is no GPU $GPU:"; nvidia-smi -L; exit 1; }
+need=""; for p in git ffmpeg espeak-ng python3-venv curl; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done
+[ -z "$need" ] || { apt-get update -qq && apt-get install -y -qq $need >/dev/null; }
+
+# ---------------- Kokoro TTS ----------------
+K=/opt/kokoro; KA=$K/app
+id kokoro >/dev/null 2>&1 || useradd --system --home-dir $K --shell /usr/sbin/nologin kokoro
+install -d -o kokoro -g kokoro -m 0750 $K
+[ -d $KA/.git ] || sudo -u kokoro git clone -q --depth 1 --branch v0.10.0 https://github.com/remsky/Kokoro-FastAPI.git $KA
+[ -x $K/uvenv/bin/uv ] || { sudo -u kokoro python3 -m venv $K/uvenv && sudo -u kokoro $K/uvenv/bin/pip install -q "uv==0.9.9"; }
+(cd $KA && sudo -u kokoro env HOME=$K UV_CACHE_DIR=$K/.cache/uv $K/uvenv/bin/uv sync --frozen --extra gpu --python /usr/bin/python3 -q)
+[ -n "$(ls $KA/api/src/models/v1_0/*.pth 2>/dev/null)" ] || (cd $KA && sudo -u kokoro env HOME=$K $KA/.venv/bin/python docker/scripts/download_model.py --output api/src/models/v1_0)
+cat > /etc/systemd/system/kokoro-tts.service <<EOF
+[Unit]
+Description=Kokoro-82M TTS (OpenAI-compatible /v1/audio/speech), GPU $GPU
+After=network-online.target nvidia-persistenced.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kokoro
+Group=kokoro
+WorkingDirectory=$KA
+Environment=USE_GPU=true
+Environment=PYTHONPATH=$KA:$KA/api
+Environment=MODEL_DIR=src/models
+Environment=VOICES_DIR=src/voices/v1_0
+Environment=WEB_PLAYER_PATH=$KA/web
+Environment=HOME=$K
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HUB_DISABLE_TELEMETRY=1
+Environment=CUDA_VISIBLE_DEVICES=$U
+ExecStart=$KA/.venv/bin/uvicorn api.src.main:app --host 127.0.0.1 --port 8880
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# ---------------- Parakeet STT ----------------
+P=/opt/parakeet; UV=$P/uvenv/bin/uv
+id parakeet >/dev/null 2>&1 || useradd --system --home-dir $P --shell /usr/sbin/nologin parakeet
+install -d -o parakeet -g parakeet -m 0750 $P $P/model $P/.cache
+cat > $P/parakeet_stt.py <<'PYEOF'
+@@PARAKEET_PY@@PYEOF
+cat > $P/fetch_parakeet_model.py <<'PYEOF'
+from huggingface_hub import snapshot_download
+REPO = 'istupakov/parakeet-tdt-0.6b-v3-onnx'
+REV = '8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce'      # pinned revision, fp32 files only
+FILES = ['config.json', 'vocab.txt', 'nemo128.onnx', 'encoder-model.onnx', 'encoder-model.onnx.data', 'decoder_joint-model.onnx']
+print('model at', snapshot_download(REPO, revision=REV, local_dir='/opt/parakeet/model', allow_patterns=FILES))
+PYEOF
+chmod 644 $P/parakeet_stt.py $P/fetch_parakeet_model.py
+[ -x $UV ] || { sudo -u parakeet python3 -m venv $P/uvenv && sudo -u parakeet $P/uvenv/bin/pip install -q "uv==0.9.9"; }
+printf '%s\n' 'onnx-asr[gpu,hub]==0.12.0' 'onnxruntime-gpu[cuda,cudnn]==1.32.0' > $P/requirements.in; chown parakeet:parakeet $P/requirements.in
+(cd $P && sudo -u parakeet env HOME=$P UV_CACHE_DIR=$P/.cache/uv $UV pip compile -q --generate-hashes --python-version 3.12 requirements.in -o requirements.lock)
+[ -x $P/venv/bin/python ] || sudo -u parakeet python3 -m venv $P/venv
+(cd $P && sudo -u parakeet env HOME=$P UV_CACHE_DIR=$P/.cache/uv $UV pip sync -q --require-hashes --python $P/venv/bin/python requirements.lock)
+[ -f $P/model/encoder-model.onnx.data ] || sudo -u parakeet env HOME=$P HF_HUB_DISABLE_TELEMETRY=1 $P/venv/bin/python $P/fetch_parakeet_model.py
+cat > /etc/systemd/system/parakeet-stt.service <<EOF
+[Unit]
+Description=Parakeet TDT 0.6B v3 STT (OpenAI-compatible /v1/audio/transcriptions), GPU $GPU
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=parakeet
+Group=parakeet
+WorkingDirectory=$P
+Environment=HOME=$P
+Environment=CUDA_VISIBLE_DEVICES=$U
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HUB_DISABLE_TELEMETRY=1
+Environment=PORT=8881
+ExecStart=$P/venv/bin/python $P/parakeet_stt.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# ---------------- nginx: /kokoro/ and /parakeet/ (VM1 only, like the rest of this server) ----------------
+SITE=/etc/nginx/sites-available/owui-tools
+if [ -f "$SITE" ] && ! grep -q 'location /kokoro/' "$SITE"; then
+  cp -p "$SITE" "$SITE.bak-speech"
+  awk '/^    location \/ollama\/ \{/ && !done {
+      print "    location /kokoro/ {          # TTS: Open WebUI base URL .../kokoro/v1"
+      print "        proxy_pass http://127.0.0.1:8880/;"
+      print "        proxy_read_timeout 300s;"
+      print "        client_max_body_size 2m;"
+      print "    }"
+      print "    location /parakeet/ {        # STT: Open WebUI base URL .../parakeet/v1"
+      print "        proxy_pass http://127.0.0.1:8881/;"
+      print "        proxy_read_timeout 300s;"
+      print "        proxy_request_buffering on;"
+      print "        client_max_body_size 100m;"
+      print "    }"; done=1 }
+    { print }' "$SITE.bak-speech" > "$SITE"
+  if nginx -t 2>/dev/null; then systemctl reload nginx; else cp -p "$SITE.bak-speech" "$SITE"; echo "nginx rejected the speech locations: restored"; exit 1; fi
+fi
+
+systemctl daemon-reload
+systemctl enable -q kokoro-tts parakeet-stt
+systemctl restart kokoro-tts parakeet-stt
+echo "Waiting for both to load..."
+for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:8880/v1/models && curl -sf -o /dev/null http://127.0.0.1:8881/healthz && break; sleep 2; done
+curl -s http://127.0.0.1:8881/healthz; echo
+curl -s -o /tmp/tts-test.mp3 -w 'TTS test: HTTP %{http_code}, %{size_download} bytes of audio\n' http://127.0.0.1:8880/v1/audio/speech \
+  -H 'Content-Type: application/json' -d '{"model":"kokoro","input":"Speech is ready.","voice":"af_heart","response_format":"mp3"}'
+curl -s -F file=@/tmp/tts-test.mp3 -F model=parakeet http://127.0.0.1:8881/v1/audio/transcriptions; echo "   <- STT of the TTS test (expect: Speech is ready.)"
+rm -f /tmp/tts-test.mp3
+nvidia-smi --query-gpu=index,memory.used,memory.total --format=csv,noheader
+</script>
+<script type="text/plain" id="src_parakeet">
+#!/usr/bin/env python3
+"""parakeet-stt: OpenAI-compatible speech-to-text on NVIDIA Parakeet TDT 0.6B v3 (ONNX, onnx-asr, GPU).
+
+  POST /v1/audio/transcriptions   multipart: file, [model], [language], [response_format=json|text|verbose_json]
+    -> {"text": ...}
+  GET  /healthz  /v1/models
+
+The model loads once at startup (always warm). Any audio ffmpeg can read is converted to 16 kHz mono PCM WAV first.
+Requests are serialized on one GPU session (each takes well under a second). Binds 127.0.0.1 only; nginx
+(VM2, VM1 only) fronts it. No API key of its own: the allowlist is the boundary, as for every sidecar.
+"""
+import email.parser, email.policy, json, os, subprocess, tempfile, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import onnxruntime as ort
+import onnx_asr
+
+MODEL_DIR = os.environ.get('MODEL_DIR', '/opt/parakeet/model')
+MODEL_NAME = os.environ.get('MODEL_NAME', 'nemo-parakeet-tdt-0.6b-v3')
+PUBLIC_ID = os.environ.get('PUBLIC_MODEL_ID', 'parakeet-tdt-0.6b-v3')
+MAX_BYTES = int(os.environ.get('MAX_BYTES', str(100 * 1024 * 1024)))
+MAX_SECONDS = float(os.environ.get('MAX_SECONDS', '1200'))
+LOCK = threading.Lock()
+
+
+def log(*a):
+    print(time.strftime('%Y-%m-%dT%H:%M:%S'), *a, flush=True)
+
+
+def load():
+    if hasattr(ort, 'preload_dlls'):
+        ort.preload_dlls()
+    m = onnx_asr.load_model(MODEL_NAME, MODEL_DIR, providers=['CUDAExecutionProvider', 'CPUExecutionProvider'])
+    log('loaded', MODEL_NAME, 'from', MODEL_DIR, 'available providers', ort.get_available_providers())
+    return m
+
+
+MODEL = load()
+
+
+def to_wav(raw: bytes):
+    src = tempfile.NamedTemporaryFile(delete=False, suffix='.in')
+    src.write(raw)
+    src.close()
+    dst = src.name + '.wav'
+    try:
+        subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-i', src.name, '-ac', '1', '-ar', '16000',
+                        '-c:a', 'pcm_s16le', '-t', str(MAX_SECONDS + 1), dst], check=True, timeout=120)
+    finally:
+        os.unlink(src.name)
+    return dst, (os.path.getsize(dst) - 44) / 32000
+
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+    server_version = 'parakeet-stt'
+
+    def log_message(self, fmt, *a):
+        log(self.address_string(), fmt % a)
+
+    def send(self, code, body, ctype='application/json'):
+        if isinstance(body, bytes):
+            b = body
+        elif ctype == 'application/json':
+            b = json.dumps(body).encode()
+        else:
+            b = body.encode()
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def err(self, code, msg):
+        self.send(code, {'error': {'message': msg, 'type': 'invalid_request_error' if code < 500 else 'server_error'}})
+
+    def read_body(self):
+        if 'chunked' in self.headers.get('Transfer-Encoding', '').lower():
+            out = bytearray()
+            while True:
+                size = int(self.rfile.readline().split(b';')[0].strip() or b'0', 16)
+                if size == 0:
+                    while self.rfile.readline() not in (b'\r\n', b'\n', b''):
+                        pass
+                    return bytes(out)
+                out += self.rfile.read(size)
+                self.rfile.readline()
+                if len(out) > MAX_BYTES:
+                    raise ValueError('upload too large')
+        n = int(self.headers.get('Content-Length') or 0)
+        if n > MAX_BYTES:
+            raise ValueError('upload too large')
+        return self.rfile.read(n) if n else b''
+
+    def do_GET(self):
+        p = self.path.split('?')[0].rstrip('/')
+        if p in ('/healthz', '/v1/healthz', '/health'):
+            return self.send(200, {'ok': True, 'model': PUBLIC_ID})
+        if p in ('/v1/models', '/models'):
+            return self.send(200, {'object': 'list', 'data': [{'id': PUBLIC_ID, 'object': 'model', 'owned_by': 'nvidia'}]})
+        self.err(404, 'not found')
+
+    def do_POST(self):
+        p = self.path.split('?')[0].rstrip('/')
+        if p not in ('/v1/audio/transcriptions', '/audio/transcriptions'):
+            return self.err(404, 'not found')
+        try:
+            raw = self.read_body()
+        except ValueError as e:
+            return self.err(413, str(e))
+        ctype = self.headers.get('Content-Type', '')
+        if not ctype.startswith('multipart/form-data'):
+            return self.err(400, 'expected multipart/form-data')
+        msg = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
+            b'Content-Type: ' + ctype.encode() + b'\r\n\r\n' + raw)
+        fields, audio = {}, None
+        for part in msg.iter_parts():
+            name = part.get_param('name', header='content-disposition')
+            if name == 'file':
+                audio = part.get_payload(decode=True)
+            elif name:
+                fields[name] = part.get_payload(decode=True).decode('utf-8', 'replace').strip()
+        if not audio:
+            return self.err(400, 'no audio file in the request')
+        t0 = time.monotonic()
+        try:
+            wav, secs = to_wav(audio)
+        except Exception as e:
+            return self.err(400, f'could not decode audio: {type(e).__name__}')
+        try:
+            if secs > MAX_SECONDS:
+                return self.err(413, f'audio longer than {int(MAX_SECONDS)} s')
+            with LOCK:
+                text = MODEL.recognize(wav)
+        except Exception as e:
+            log('recognize failed', type(e).__name__, str(e)[:200])
+            return self.err(500, 'transcription failed')
+        finally:
+            if os.path.exists(wav):
+                os.unlink(wav)
+        text = text if isinstance(text, str) else str(text)
+        log('transcribed', f'{secs:.1f}s audio', f'{len(text)} chars', f'{time.monotonic() - t0:.2f}s')
+        fmt = fields.get('response_format', 'json')
+        if fmt == 'text':
+            return self.send(200, text, 'text/plain; charset=utf-8')
+        body = {'text': text}
+        if fmt == 'verbose_json':
+            body.update({'task': 'transcribe', 'duration': round(secs, 2), 'language': fields.get('language')})
+        self.send(200, body)
+
+
+if __name__ == '__main__':
+    port = int(os.environ.get('PORT', '8881'))
+    log('parakeet-stt on 127.0.0.1:%d' % port)
+    ThreadingHTTPServer(('127.0.0.1', port), H).serve_forever()
+</script>
+<script type="text/plain" id="src_ocommon">
+# Run on EVERY Ollama machine (VM2 and each GPU node), as an admin user. Safe to run again.
+# 1. Install Ollama (skip if `ollama --version` already works)
+command -v ollama >/dev/null || curl -fsSL https://ollama.com/install.sh | sh
+
+# 2. Re-pin helper: loads the always-hot models listed in /etc/ollama-pins.list and keeps them loaded.
+#    Needed because every chat that does not send its own keep_alive resets a model to the idle time.
+sudo tee /usr/local/sbin/ollama-repin >/dev/null <<'REPIN'
+#!/bin/bash
+# lines in /etc/ollama-pins.list:  port  model  chat|embed  num_ctx
+grep -v '^#' /etc/ollama-pins.list 2>/dev/null | while read -r p m k c; do
+  [ -n "$m" ] || continue
+  for i in $(seq 1 60); do curl -sf -o /dev/null "http://127.0.0.1:$p/api/version" && break; sleep 2; done
+  if [ "$k" = embed ]; then u=api/embed; b="{\"model\":\"$m\",\"input\":\"warm up\",\"keep_alive\":-1,\"options\":{\"num_ctx\":$c}}"
+  else u=api/generate; b="{\"model\":\"$m\",\"keep_alive\":-1,\"options\":{\"num_ctx\":$c}}"; fi
+  curl -sf -m 900 -o /dev/null "http://127.0.0.1:$p/$u" -d "$b" && echo "pinned $m on :$p (ctx $c)" || echo "WARNING: could not pin $m on :$p"
+done
+REPIN
+sudo chmod 755 /usr/local/sbin/ollama-repin
+
+# 3. Run it 2 minutes after boot and every 5 minutes (instant when the model is already loaded at that context)
+sudo tee /etc/systemd/system/ollama-repin.service >/dev/null <<'UNIT'
+[Unit]
+Description=Pin the always-hot Ollama models
+After=ollama.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ollama-repin
+UNIT
+sudo tee /etc/systemd/system/ollama-repin.timer >/dev/null <<'UNIT'
+[Unit]
+Description=Pin the always-hot Ollama models every 5 minutes
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+UNIT
+sudo systemctl daemon-reload
+</script>
 <script type="text/plain" id="src_diag_docker">
 # Where does Open WebUI listen? (VM1, Docker). Read-only. Run as root or a docker-group user.
 C=@@NAME@@        # container name
@@ -959,10 +1300,11 @@ const EXAMPLE = {
   vm2_gpus: [{gpu: 0, models: "gemma4:e2b@131072!", parallel: 5, kv: "q8_0"},
              {gpu: 1, models: "granite4.2@131072 nomic-embed-text@8192!", parallel: 5, kv: "q8_0"}],
   nodes: [{name: "gb10-1", fqdn: "gb10-1.example.lan", ip: "10.0.0.31", models: "gpt-oss:120b@131072! nemotron-3.5-lightning:30b@262144", parallel: 5, kv: "q8_0"},
-          {name: "gb10-2", fqdn: "gb10-2.example.lan", ip: "10.0.0.32", models: "inkling-2-mini:26b-a5b@262144!", parallel: 5, kv: "f16"}]
+          {name: "gb10-2", fqdn: "gb10-2.example.lan", ip: "10.0.0.32", models: "inkling-2-mini:26b-a5b@262144!", parallel: 5, kv: "f16"}],
+  speech: true, speech_gpu: 1
 };
 const SIMPLE = ["vm1_fqdn","vm1_ip","owui_port","owui_mode","owui_name","ui_cidrs","vm2_fqdn","vm2_ip","vm2_port","site_name","vm1_alt",
-  "models","embed_model","ctx","keepalive","exec_user","max_timeout","tok_ssh","tok_mcpo","pkg_src","pkg_url"];
+  "models","embed_model","ctx","keepalive","exec_user","max_timeout","tok_ssh","tok_mcpo","pkg_src","pkg_url","speech_gpu"];
 let S;
 
 function token() { const b = new Uint8Array(32); crypto.getRandomValues(b); return Array.from(b, x => x.toString(16).padStart(2, "0")).join(""); }
@@ -979,7 +1321,7 @@ function sq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }   // she
 
 function toForm() {
   for (const k of SIMPLE) $(k).value = S[k];
-  $("ollama_local").checked = !!S.ollama_local;
+  $("ollama_local").checked = !!S.ollama_local; $("speech").checked = !!S.speech;
   document.querySelectorAll("input[name=tls]").forEach(r => r.checked = r.value === S.tls);
   document.querySelectorAll("input[name=approve]").forEach(r => r.checked = r.value === S.approve);
   drawTables();
@@ -987,7 +1329,7 @@ function toForm() {
 function fromForm() {
   for (const k of SIMPLE) S[k] = $(k).value.trim();
   S.owui_port = +S.owui_port || 8080; S.vm2_port = +S.vm2_port || 8443; S.ctx = +S.ctx || 16384; S.max_timeout = +S.max_timeout || 120;
-  S.ollama_local = $("ollama_local").checked;
+  S.ollama_local = $("ollama_local").checked; S.speech = $("speech").checked; S.speech_gpu = +S.speech_gpu || 0;
   S.tls = (document.querySelector("input[name=tls]:checked") || {}).value || "ownca";
   S.approve = (document.querySelector("input[name=approve]:checked") || {}).value || "confirm";
 }
@@ -1042,6 +1384,7 @@ function validate() {
     if (!m.command) w.push(["bad", "mcpo server '" + m.name + "' has no command."]);
   });
   if (!S.hosts.length) w.push(["", "No machines listed: the SSH tool steps are skipped."]);
+  if (S.speech && S.pkg_src !== "internet" && S.pkg_src !== "proxy") w.push(["", "Speech downloads from GitHub, PyPI and Hugging Face: it needs internet or a proxy on VM2."]);
   const gseen = new Set();
   S.vm2_gpus.forEach(g => {
     if (gseen.has(+g.gpu)) w.push(["bad", "VM2 GPU " + g.gpu + " is listed twice."]); gseen.add(+g.gpu);
@@ -1150,6 +1493,11 @@ function genNode(nd) {
     PKGENV: px ? `export http_proxy=${sq(u)} https_proxy=${sq(u)} HTTP_PROXY=${sq(u)} HTTPS_PROXY=${sq(u)} no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost` :
             S.pkg_src === "internet" ? "" : "# No direct internet here: install Ollama and copy the models (~/.ollama/models of a connected Ollama) by hand first.",
     PROXYENV: px ? `Environment="HTTPS_PROXY=${u}"\nEnvironment="NO_PROXY=127.0.0.1,localhost"\n` : ""});
+}
+function genSpeech() {
+  const u = S.pkg_url;
+  return fillPh(raw("src_speech"), {GPU: S.speech_gpu, PARAKEET_PY: raw("src_parakeet"),
+    PKGENV: S.pkg_src === "proxy" ? `export http_proxy=${sq(u)} https_proxy=${sq(u)} HTTP_PROXY=${sq(u)} HTTPS_PROXY=${sq(u)} no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost` : ""});
 }
 function ctxRows() {
   const rows = [];
@@ -1737,7 +2085,9 @@ curl -s ${hdr} -H 'Authorization: Bearer ${S.tok_ssh}' \\
 ` : ""}${S.mcpo.map(m => `curl -s -o /dev/null -w '%{http_code}\\n' -H 'Authorization: Bearer ${S.tok_mcpo}' ${sc()}/mcpo/${m.name}/openapi.json   # 200`).join("\n")}
 
 ${vm2Inst().slice(1).map(i => `curl -s ${sc()}/${i.loc}/api/ps | head -c 300; echo    # GPU ${i.gpu}: its models\n`).join("")}${S.nodes.map(nd => `curl -s ${nodeURL(nd)}/ollama/api/ps | head -c 300; echo    # ${nd.name}: its pinned models\n`).join("")}
-# From any OTHER machine (not VM1): must be refused
+${S.speech ? `curl -s ${sc()}/parakeet/v1/models; echo                          # parakeet-tdt-0.6b-v3
+curl -s -o /dev/null -w 'kokoro %{http_code}\n' ${sc()}/kokoro/v1/models   # 200
+` : ""}# From any OTHER machine (not VM1): must be refused
 curl -sk -o /dev/null -w '%{http_code}\\n' ${sc()}/ollama/api/version   # 403
 `;
 }
@@ -1802,6 +2152,10 @@ function render() {
     `<p class="why">${vm2Inst().map(i => `GPU ${i.gpu} → <code>${esc(i.models.map(m => m.name).join(", "))}</code> on 127.0.0.1:${i.port} (nginx <code>/${i.loc}/</code>, ${i.parallel} chats at once, ${i.kv} KV cache)`).join("; ")}. Each Ollama sees only its card; all read the same model store. Always-hot models (<code>!</code>) are loaded at every start and re-pinned every 5 minutes; the others load when used and unload after ${esc(S.keepalive || "30m")} idle. Restarting interrupts chats for a few seconds.</p>` +
     fileBlock("ollama-vm2-gpus.sh", genVm2Gpus()) +
     `<div class="check"><b>Check:</b> every model shows <code>100% GPU</code>, <code>Forever</code> and its context. A <code>CPU</code> share means it does not fit on its card: lower that model's context or the chats and re-run.</div>`));
+  if (S.speech) steps.push(step("s-speech", ++n, "vm2", "Speech: Kokoro TTS + Parakeet STT on VM2 GPU " + S.speech_gpu,
+    `<p class="why">Text-to-speech <b>Kokoro-82M</b> (Kokoro-FastAPI v0.10.0, uv.lock-pinned, 72 voices) and speech-to-text <b>Parakeet TDT 0.6B v3</b> (ONNX, hash-pinned venv, pinned model revision), each its own service user and systemd unit on 127.0.0.1 (8880 / 8881), GPU ${S.speech_gpu} only, loaded at start and kept loaded. Both speak the OpenAI audio API; nginx serves them at <code>/kokoro/</code> and <code>/parakeet/</code> for VM1 only. The script ends with a round trip: it speaks a sentence and transcribes it back.</p>` +
+    fileBlock("speech-vm2.sh", genSpeech()) +
+    `<div class="check"><b>Check:</b> <code>TTS test: HTTP 200</code> and the transcript reads <i>Speech is ready.</i></div>`));
   if (S.nodes.length) steps.push(step("s-nodes", ++n, "tgt", "GPU nodes: Ollama, pinned models, HTTPS",
     `<p class="why">Run each node's script on that node, after copying its certificate from VM2 to the node's <code>/tmp</code> (the certificate step prints the scp line). It installs Ollama if missing and listens on 127.0.0.1 only; pulls the listed models; keeps the always-hot ones (<code>!</code>) loaded at the given context, also after a restart or reboot (re-pinned every 5 minutes), and lets the others unload after ${esc(S.keepalive || "30m")} idle; answers the given chats at once per model (flash attention, one load slot per model); and puts nginx HTTPS on the node's IP, port ${S.vm2_port}, for VM1 only. The original Ollama override is kept as <code>override.conf.bak-before-node-script</code>.</p>` +
     S.nodes.map(nd => fileBlock("ollama-node-" + nd.name + ".sh", genNode(nd))).join("") +
@@ -1823,6 +2177,7 @@ function render() {
   let ui = `<ol class="click">
   <li><b>Admin Panel › Settings › Connections › Ollama API</b>: edit the default connection (or + add) → URL <code>${esc(sc())}/ollama</code> → verify (the check icon) → Save. Your models appear in the model picker.</li>
   ${vm2Inst().length > 1 || S.nodes.length ? `<li><b>Same page, + one more Ollama connection each</b>: ${[...vm2Inst().slice(1).map(i => sc() + "/" + i.loc), ...S.nodes.map(nd => nodeURL(nd) + "/ollama")].map(u => `<code>${esc(u)}</code>`).join(", ")} → verify → Save. Each lists only its own models.</li>` : ""}
+  ${S.speech ? `<li><b>Admin Panel › Settings › Audio</b>: Speech-to-Text engine <code>OpenAI</code>, URL <code>${esc(sc())}/parakeet/v1</code>, key any text (e.g. <code>none</code>), model <code>parakeet-tdt-0.6b-v3</code>; Text-to-Speech engine <code>OpenAI</code>, URL <code>${esc(sc())}/kokoro/v1</code>, key <code>none</code>, model <code>kokoro</code>, voice <code>af_heart</code> (others: af_bella, am_michael, bf_emma …) → Save.</li>` : ""}
   <li><b>Admin Panel › Settings › Documents</b>: Embedding model engine <code>Ollama</code>, URL <code>${esc(sc())}/${embedLoc()}</code>, model <code>${esc(S.embed_model)}</code> → Save. (Needed for uploads and knowledge bases.)</li>
   ${ctxRows().length ? `<li><b>Workspace › Models</b> → each model below → edit → <b>Advanced Params</b>: <b>Context Length (num_ctx)</b> = the number below, and for always-hot models <b>Keep Alive</b> = <code>-1</code> → Save. num_ctx must match what the script pinned: any other value (or none, which can mean the model's 1M default) makes the first chat reload the model at that size and can push another model out. Keep Alive -1 stops each chat from resetting the model to the idle time (the scripts also re-pin every 5 minutes).
     <table class="ref"><tr><th>Model</th><th>Runs on</th><th>num_ctx</th><th>Keep Alive</th></tr>${ctxRows().map(r => `<tr><td><code>${esc(r[0])}</code></td><td>${esc(r[1])}</td><td><code>${r[2]}</code></td><td>${r[3] ? "<code>-1</code> (always hot)" : "leave empty (unloads after " + esc(S.keepalive || "30m") + " idle)"}</td></tr>`).join("")}</table></li>` : ""}`;
@@ -1849,6 +2204,95 @@ function render() {
   $("toc").innerHTML = steps.map(s => `<li><a href="#${s.id}">${esc(s.title)}</a></li>`).join("");
   $("disc_scripts").innerHTML = discHtml();
   $("pane-diag").innerHTML = diagHtml();
+  $("pane-ollama").innerHTML = ollamaHtml();
+}
+
+// ---------------------------------------------------------------- tab: Ollama configs (plain commands per machine)
+function envLines(o) { return Object.entries(o).filter(([k, v]) => v !== "" && v !== undefined).map(([k, v]) => `Environment="${k}=${v}"`).join("\n"); }
+function pinsList(port, ms) {
+  const hot = ms.filter(m => m.hot && m.ctx);
+  return hot.length ? `sudo tee /etc/ollama-pins.list >/dev/null <<'EOF'\n# port model kind num_ctx\n${hot.map(m => `${port} ${m.name} ${m.name === S.embed_model ? "embed" : "chat"} ${m.ctx}`).join("\n")}\nEOF` : "";
+}
+function firstCtx(ms) { const m = ms.find(x => x.name !== S.embed_model && x.ctx); return m ? m.ctx : ""; }
+function ollamaVm2Cmds() {
+  const I = vm2Inst();
+  const L = [`# VM2 (${S.vm2_fqdn}): run ollama-common.sh first. Then, as an admin user:`];
+  if (!I.length) {
+    L.push(`# One Ollama over all GPUs (add rows under "VM2 GPUs" in the form to give each card its own).`,
+      `sudo mkdir -p /etc/systemd/system/ollama.service.d`,
+      `sudo tee /etc/systemd/system/ollama.service.d/override.conf >/dev/null <<'EOF'`, `[Service]`,
+      envLines({OLLAMA_HOST: (S.ollama_local ? "127.0.0.1" : "0.0.0.0") + ":11434", OLLAMA_FLASH_ATTENTION: 1, OLLAMA_KV_CACHE_TYPE: "q8_0", OLLAMA_KEEP_ALIVE: S.keepalive, OLLAMA_CONTEXT_LENGTH: S.ctx}),
+      `EOF`, `sudo systemctl daemon-reload && sudo systemctl restart ollama`, ``,
+      ...S.models.split(/\s+/).filter(Boolean).map(m => `ollama pull ${m}`), `ollama ps`);
+    return L.join("\n");
+  }
+  L.push(`# GPU UUIDs: CUDA can number cards differently from nvidia-smi; UUIDs are unambiguous`);
+  I.forEach(i => L.push(`G${i.gpu}=$(nvidia-smi --query-gpu=uuid --format=csv,noheader -i ${i.gpu})`));
+  I.forEach((i, x) => {
+    const env = envLines({CUDA_VISIBLE_DEVICES: "$G" + i.gpu, OLLAMA_NUM_PARALLEL: i.parallel, OLLAMA_MAX_LOADED_MODELS: i.models.length,
+      OLLAMA_KV_CACHE_TYPE: i.kv, OLLAMA_FLASH_ATTENTION: 1, OLLAMA_MAX_QUEUE: 256, OLLAMA_KEEP_ALIVE: S.keepalive || "30m", OLLAMA_CONTEXT_LENGTH: firstCtx(i.models)});
+    L.push(``, `# ---- GPU ${i.gpu}: ${i.models.map(m => m.name + (m.hot ? " (always hot)" : "")).join(", ")} -> 127.0.0.1:${i.port}, nginx /${i.loc}/`);
+    if (x === 0) L.push(`sudo mkdir -p /etc/systemd/system/ollama.service.d`,
+      `# "zz-" sorts after override.conf, so these values win; OLLAMA_HOST stays as set in override.conf`,
+      `sudo tee /etc/systemd/system/ollama.service.d/zz-gpu-pin.conf >/dev/null <<EOF`, `[Service]`, env, `EOF`);
+    else L.push(`# a second Ollama that sees only this card (same model store: no second download;`,
+      `#  if you moved the store with OLLAMA_MODELS, put that path below)`,
+      `sudo tee /etc/systemd/system/ollama-gpu${i.gpu}.service >/dev/null <<EOF`, `[Unit]`, `Description=Ollama on GPU ${i.gpu} (127.0.0.1:${i.port})`,
+      `After=network-online.target ollama.service`, `[Service]`, `ExecStart=$(command -v ollama) serve`, `User=ollama`, `Group=ollama`, `Restart=always`, `RestartSec=3`,
+      envLines({HOME: "/usr/share/ollama", OLLAMA_MODELS: "/usr/share/ollama/.ollama/models", OLLAMA_HOST: "127.0.0.1:" + i.port, OLLAMA_NOPRUNE: 1}), env,
+      `[Install]`, `WantedBy=multi-user.target`, `EOF`);
+  });
+  L.push(``, `sudo systemctl daemon-reload`, `sudo systemctl restart ollama`, ...I.slice(1).map(i => `sudo systemctl enable --now ollama-gpu${i.gpu}`),
+    ``, `# ---- Models (pulled once; every Ollama on VM2 reads the same store)`,
+    ...[...new Set(I.flatMap(i => i.models.map(m => m.name)))].map(m => `ollama pull ${m}`),
+    ``, `# ---- Always-hot models`);
+  const hot = I.flatMap(i => i.models.filter(m => m.hot && m.ctx).map(m => `${i.port} ${m.name} ${m.name === S.embed_model ? "embed" : "chat"} ${m.ctx}`));
+  if (hot.length) L.push(`sudo tee /etc/ollama-pins.list >/dev/null <<'EOF'`, `# port model kind num_ctx`, ...hot, `EOF`,
+    `sudo /usr/local/sbin/ollama-repin`, `sudo systemctl enable --now ollama-repin.timer`);
+  if (I.length > 1) {
+    L.push(``, `# ---- nginx: give Open WebUI the other Ollama(s) (VM1 only, like /ollama/)`);
+    I.slice(1).forEach(i => L.push(String.raw`grep -q 'location /${i.loc}/' /etc/nginx/sites-available/owui-tools || sudo sed -i '/^    location \/ollama\/ {/i\    location /${i.loc}/ {\n        proxy_set_header Host 127.0.0.1:${i.port};\n        proxy_set_header Origin "";\n        proxy_pass http://127.0.0.1:${i.port}/;\n    }' /etc/nginx/sites-available/owui-tools`));
+    L.push(`sudo nginx -t && sudo systemctl reload nginx`);
+  }
+  if (S.speech) L.push(``, `# ---- Speech on GPU ${S.speech_gpu}: Kokoro TTS + Parakeet STT (download speech-vm2.sh below)`, `sudo bash speech-vm2.sh`);
+  L.push(``, `# ---- Check: always-hot models show 100% GPU and Forever; nothing on CPU`, ...I.map(i => `OLLAMA_HOST=127.0.0.1:${i.port} ollama ps`), `nvidia-smi`);
+  return L.join("\n");
+}
+function ollamaNodeCmds(nd) {
+  const ms = parseModels(nd.models);
+  return [`# ${nd.name} (${nd.fqdn}, ${nd.ip}): run ollama-common.sh first. Then, as an admin user:`,
+    `sudo mkdir -p /etc/systemd/system/ollama.service.d`,
+    `[ -f /etc/systemd/system/ollama.service.d/override.conf ] && sudo cp -n /etc/systemd/system/ollama.service.d/override.conf /etc/systemd/system/ollama.service.d/override.conf.orig`,
+    `# ${nd.parallel || 4} chats at once per model, flash attention, ${nd.kv || "q8_0"} KV cache, one load slot per model.`,
+    `# OLLAMA_HOST 127.0.0.1 = VM1 reaches it through the HTTPS front (Setup tab, GPU nodes step).`,
+    `# Without that front: 0.0.0.0:11434, then  sudo ufw allow from ${S.vm1_ip} to any port 11434 proto tcp  (no other address).`,
+    `sudo tee /etc/systemd/system/ollama.service.d/override.conf >/dev/null <<'EOF'`, `[Service]`,
+    envLines({OLLAMA_HOST: "127.0.0.1:11434", OLLAMA_FLASH_ATTENTION: 1, OLLAMA_KV_CACHE_TYPE: nd.kv || "q8_0", OLLAMA_NUM_PARALLEL: +nd.parallel || 4,
+      OLLAMA_MAX_LOADED_MODELS: ms.length, OLLAMA_MAX_QUEUE: 256, OLLAMA_KEEP_ALIVE: S.keepalive || "30m", OLLAMA_CONTEXT_LENGTH: firstCtx(ms)}),
+    `EOF`, `sudo systemctl daemon-reload && sudo systemctl restart ollama`, ``,
+    `# Models`, ...ms.map(m => `ollama pull ${m.name}`), ``,
+    `# Always-hot models`, pinsList(11434, ms) || "# (none marked with !)", ms.some(m => m.hot) ? `sudo /usr/local/sbin/ollama-repin\nsudo systemctl enable --now ollama-repin.timer` : "", ``,
+    `# Check: always-hot models show 100% GPU, Forever and CONTEXT = their number; keep ~15% memory free`,
+    `ollama ps`, `free -g`].join("\n");
+}
+function ollamaHtml() {
+  const out = [];
+  let k = 0;
+  out.push(step("o-common", ++k, "any", "Every Ollama machine: install + re-pin helper",
+    `<p class="why">The same on VM2 and on each GPU node. Plain commands (with <code>sudo</code>) instead of the Setup tab's scripts; both write the same files, so use either. Always-hot models are listed in <code>/etc/ollama-pins.list</code>; a timer re-pins them every 5 minutes, because every chat that sends no keep_alive resets a model to the idle time (${esc(S.keepalive || "30m")}).</p>` +
+    fileBlock("ollama-common.sh", raw("src_ocommon"))).html);
+  out.push(step("o-vm2", ++k, "vm2", "VM2" + (vm2Inst().length ? ": one Ollama per GPU" : "") + (S.speech ? " + speech" : ""),
+    `<p class="why">${vm2Inst().length ? vm2Inst().map(i => `GPU ${i.gpu}: ${esc(i.models.map(m => m.name + "@" + (m.ctx || "default") + (m.hot ? " (hot)" : "")).join(", "))}, ${i.parallel} chats`).join(" · ") : "One Ollama for all GPUs."}${S.speech ? ` · Speech on GPU ${S.speech_gpu}.` : ""}</p>` +
+    fileBlock("ollama-vm2-commands.sh", ollamaVm2Cmds()) + (S.speech ? fileBlock("speech-vm2.sh", genSpeech()) : "")).html);
+  S.nodes.forEach(nd => out.push(step("o-" + nd.name, ++k, "tgt", "GPU node " + nd.name,
+    `<p class="why">${esc(parseModels(nd.models).map(m => m.name + "@" + (m.ctx || "default") + (m.hot ? " (hot)" : "")).join(", "))}; ${+nd.parallel || 4} chats at once per model; ${esc(nd.kv || "q8_0")} KV cache.</p>` +
+    fileBlock("ollama-" + nd.name + "-commands.sh", ollamaNodeCmds(nd))).html));
+  const rows = ctxRows();
+  out.push(step("o-owui", ++k, "ui", "Open WebUI: what to set per model",
+    `<p class="why">Connections (Admin Panel › Settings › Connections › Ollama API): ${[sc() + "/ollama", ...vm2Inst().slice(1).map(i => sc() + "/" + i.loc), ...S.nodes.map(nd => nodeURL(nd) + "/ollama")].map(u => `<code>${esc(u)}</code>`).join(", ")}. Then Workspace › Models › each model › Advanced Params:</p>` +
+    (rows.length ? `<table class="ref"><tr><th>Model</th><th>Runs on</th><th>Context Length (num_ctx)</th><th>Keep Alive</th></tr>${rows.map(r => `<tr><td><code>${esc(r[0])}</code></td><td>${esc(r[1])}</td><td><code>${r[2]}</code></td><td>${r[3] ? "<code>-1</code>" : "empty"}</td></tr>`).join("")}</table>` : "<p>No models with a context in the tables yet.</p>") +
+    (S.speech ? `<p class="why" style="margin-top:8px">Audio (Admin Panel › Settings › Audio): STT OpenAI <code>${esc(sc())}/parakeet/v1</code> model <code>parakeet-tdt-0.6b-v3</code>; TTS OpenAI <code>${esc(sc())}/kokoro/v1</code> model <code>kokoro</code> voice <code>af_heart</code>; key any text.</p>` : "")).html);
+  return out.join("");
 }
 
 // ---------------------------------------------------------------- tabs: discover + check listener
@@ -1936,7 +2380,7 @@ function applyDiscovery() {
 }
 
 function showTab(t) {
-  ["setup", "discover", "diag"].forEach(x => { $("pane-" + x).hidden = x !== t; });
+  ["setup", "discover", "diag", "ollama"].forEach(x => { $("pane-" + x).hidden = x !== t; });
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   localStorage.setItem(KEY + "-tab", t);
 }
