@@ -137,6 +137,13 @@ table.ref th{background:#f3f5f8}
   <div class="radio" style="margin-top:8px">
     <label><input type="checkbox" id="ollama_local"> Ollama listens on 127.0.0.1 only (reached through nginx)</label>
   </div>
+  <div class="hint" style="margin-top:10px"><b>VM2 GPUs</b> (optional): one Ollama per GPU so each card keeps its own models. Models as <code>model@context</code>, space separated; a trailing <code>!</code> (<code>model@context!</code>) = <b>always hot</b>: loaded at every start and kept loaded. Others load when first used and unload after the <i>Keep alive</i> idle time above. <b>chats</b> = users answered at the same time (each gets the full context). Empty = one Ollama over all GPUs.</div>
+  <table class="ed" id="vm2gpu_t"><thead><tr><th>GPU</th><th>models (model@ctx, ! = always hot)</th><th>chats</th><th>KV</th><th></th></tr></thead><tbody></tbody></table>
+  <div class="btns"><button id="add_vm2gpu">+ VM2 GPU</button></div>
+  <div class="hint" style="margin-top:10px"><b>GPU nodes</b>: other machines running Ollama (e.g. GB10 / DGX Spark). Same <code>model@context</code> format. Each gets its own script, HTTPS for VM1 only, and its own Open WebUI connection.</div>
+  <table class="ed" id="nodes_t"><thead><tr><th>name</th><th>FQDN</th><th>IP</th><th>models (model@ctx, ! = always hot)</th><th>chats</th><th>KV</th><th></th></tr></thead><tbody></tbody></table>
+  <div class="btns"><button id="add_node">+ GPU node</button></div>
+  <div class="hint">Memory per model ≈ its size + context × chats of KV cache (q8_0 ≈ half of f16). Plan for every model on a card or node being loaded at once: when memory runs out Ollama unloads an idle model, even an always-hot one. Each script checks the result (<code>100% GPU</code>).</div>
 
   <h2>4. Machines the AI may SSH into</h2>
   <div class="hint">Name = short id the model uses (a–z, 0–9, dash). <b>ro</b> = no sudo/admin (read what a normal user can, plus logs).
@@ -568,6 +575,305 @@ $notes.Add([string]$os)
 $o = [ordered]@{ part = 'host'; name = $name; address = [string]$addr; port = [string]$port; os = 'windows'; notes = @($notes) }
 'OWUI-DISCOVER ' + ($o | ConvertTo-Json -Compress -Depth 3)
 </script>
+<script type="text/plain" id="src_preload">
+#!/bin/bash
+# usage: ollama-preload <port> <model> chat|embed [num_ctx]
+# Runs after each start of an Ollama service: waits for it, loads the model and keeps it loaded (keep_alive -1).
+# num_ctx MUST equal what Open WebUI sends for that model (Workspace > Models > Advanced Params > Context Length),
+# otherwise the first chat reloads the model with another context.
+p=$1; m=$2; k=$3; c=${4:-}
+for i in $(seq 1 150); do curl -sf -o /dev/null "http://127.0.0.1:$p/api/version" && break; sleep 2; done
+opt=""; [ -n "$c" ] && opt=$(printf ',"options":{"num_ctx":%s}' "$c")
+if [ "$k" = embed ]; then path=api/embed;    body=$(printf '{"model":"%s","input":"warm up","keep_alive":-1%s}' "$m" "$opt")
+else                      path=api/generate; body=$(printf '{"model":"%s","keep_alive":-1%s}' "$m" "$opt"); fi
+if curl -sf -m 900 -o /dev/null "http://127.0.0.1:$p/$path" -d "$body"; then echo "preloaded $m on :$p${c:+ (ctx $c)}"
+else echo "WARNING: could not preload $m on :$p"; fi
+exit 0      # never fail the service because of the warm-up
+</script>
+<script type="text/plain" id="src_node">
+#!/bin/bash
+# Run on GPU node @@NAME@@ (@@FQDN@@, @@IP@@) as root. Re-running is safe.
+# Ollama on 127.0.0.1:11434 with its models pinned (loaded at every start, never unloaded), several users at once,
+# and nginx HTTPS on @@IP@@:@@PORT@@ that only VM1 (@@VM1_IP@@) may use. Same settings as a GB10 in a working lab.
+set -euo pipefail
+umask 022                # STIG/CIS: root's umask is 077
+@@PKGENV@@
+[ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
+MODELS='@@MODELS@@'      # model@num_ctx ...  (trailing ! = always hot; num_ctx = context per conversation, Open WebUI must send the same)
+IDLE='@@KEEPALIVE@@'                # models without ! unload after this idle time
+PARALLEL=@@PARALLEL@@             # conversations per model at the same time (memory: num_ctx x PARALLEL of KV cache per model)
+KV=@@KV@@                # KV cache type: q8_0 (half the memory) or f16 (best tool-call accuracy)
+
+# 1. Ollama (official installer; skip if present)
+command -v ollama >/dev/null || curl -fsSL https://ollama.com/install.sh | sh
+
+# 2. Settings + pins
+cat > /usr/local/sbin/ollama-preload <<'PRELOAD_EOF'
+@@PRELOAD@@PRELOAD_EOF
+chmod 755 /usr/local/sbin/ollama-preload
+name() { local e=${1%!}; echo "${e%@*}"; }                        # model@ctx! -> model
+ctx()  { local e=${1%!}; case "$e" in *@*) echo "${e##*@}";; esac; }  # model@ctx! -> ctx
+hot()  { case "$1" in *!) return 0;; esac; return 1; }               # trailing ! = always hot
+# Always-hot models: a chat without its own keep_alive resets a model to the default idle time, so a timer
+# re-pins them every 5 minutes (instant when already loaded at that context).
+cat > /usr/local/sbin/ollama-repin <<'REPIN_EOF'
+#!/bin/bash
+# re-pin every line of /etc/ollama-pins.list:  port model chat|embed num_ctx
+grep -v '^#' /etc/ollama-pins.list 2>/dev/null | while read -r p m k c; do [ -n "$m" ] && /usr/local/sbin/ollama-preload "$p" "$m" "$k" "$c"; done
+REPIN_EOF
+chmod 755 /usr/local/sbin/ollama-repin
+cat > /etc/systemd/system/ollama-repin.service <<'UNIT_EOF'
+[Unit]
+Description=Re-pin the always-hot Ollama models
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ollama-repin
+UNIT_EOF
+cat > /etc/systemd/system/ollama-repin.timer <<'UNIT_EOF'
+[Unit]
+Description=Re-pin the always-hot Ollama models every 5 minutes
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+UNIT_EOF
+echo "# port model kind num_ctx  (written by the ollama-node script)" > /etc/ollama-pins.list
+n=0; pins=""; dctx=""
+for e in $MODELS; do
+  n=$((n+1)); [ -z "$dctx" ] && dctx=$(ctx "$e")
+  hot "$e" || continue
+  pins="$pins
+ExecStartPost=/usr/local/sbin/ollama-preload 11434 $(name "$e") chat $(ctx "$e")"
+  echo "11434 $(name "$e") chat $(ctx "$e")" >> /etc/ollama-pins.list
+done
+install -d /etc/systemd/system/ollama.service.d
+O=/etc/systemd/system/ollama.service.d/override.conf
+[ -f $O ] && ! grep -q 'ollama-node script' $O && cp -p $O $O.bak-before-node-script   # keep the original once
+cat > $O <<EOF
+# written by the ollama-node script (Open WebUI site generator)
+[Service]
+Environment="OLLAMA_HOST=127.0.0.1:11434"
+Environment="OLLAMA_FLASH_ATTENTION=1"
+Environment="OLLAMA_KV_CACHE_TYPE=$KV"
+Environment="OLLAMA_NUM_PARALLEL=$PARALLEL"
+Environment="OLLAMA_MAX_LOADED_MODELS=$n"
+Environment="OLLAMA_MAX_QUEUE=256"
+Environment="OLLAMA_KEEP_ALIVE=$IDLE"${dctx:+
+Environment="OLLAMA_CONTEXT_LENGTH=$dctx"}
+@@PROXYENV@@TimeoutStartSec=1800$pins
+EOF
+systemctl daemon-reload && systemctl enable -q ollama && systemctl restart ollama
+for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:11434/api/version && break; sleep 2; done
+
+# 3. Models: pull what is missing, then load them (the service also does this at every start)
+for e in $MODELS; do
+  m=$(name "$e")
+  ollama list | awk 'NR>1 {print $1}' | grep -qxF -e "$m" -e "$m:latest" || ollama pull "$m"
+done
+/usr/local/sbin/ollama-repin
+systemctl daemon-reload; systemctl enable -q --now ollama-repin.timer
+
+# 4. nginx: HTTPS, VM1 only, /ollama/ -> 127.0.0.1:11434
+need=""; for p in nginx curl; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done
+[ -z "$need" ] || { apt-get update -qq && apt-get install -y -qq $need >/dev/null; }
+install -d -m 755 /etc/nginx/ssl
+for f in crt key; do [ -f /tmp/@@NAME@@.$f ] && install -m $([ $f = key ] && echo 600 || echo 644) /tmp/@@NAME@@.$f /etc/nginx/ssl/@@FQDN@@.$f && rm -f /tmp/@@NAME@@.$f; done
+[ -f /etc/nginx/ssl/@@FQDN@@.crt ] && [ -f /etc/nginx/ssl/@@FQDN@@.key ] || { echo "Certificate missing: copy @@NAME@@.crt and @@NAME@@.key from VM2 (/root/site-ca) to /tmp here, then re-run"; exit 1; }
+cat > /etc/nginx/sites-available/owui-ollama <<'EOF'
+server {
+    listen @@IP@@:@@PORT@@ ssl;
+    server_name @@FQDN@@;
+    ssl_certificate     /etc/nginx/ssl/@@FQDN@@.crt;
+    ssl_certificate_key /etc/nginx/ssl/@@FQDN@@.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    allow @@VM1_IP@@;
+    deny  all;
+    access_log /var/log/nginx/owui-ollama.access.log;
+    client_max_body_size 100m;
+    proxy_http_version 1.1;
+    proxy_buffering off;               # stream tokens
+    proxy_read_timeout 900s;
+    proxy_send_timeout 900s;
+    location / { return 404; }
+    location /ollama/ {
+        proxy_set_header Host 127.0.0.1:11434;
+        proxy_set_header Origin "";
+        proxy_pass http://127.0.0.1:11434/;
+    }
+}
+EOF
+ln -sf /etc/nginx/sites-available/owui-ollama /etc/nginx/sites-enabled/owui-ollama
+nginx -t && systemctl reload nginx
+if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+  ufw allow from @@VM1_IP@@ to any port @@PORT@@ proto tcp comment 'Open WebUI to Ollama' >/dev/null
+fi
+
+echo; echo "== loaded (always-hot models: 100% GPU, Forever, CONTEXT = its num_ctx; others load when used)"; ollama ps
+echo "== memory"; free -g | sed -n 1,2p
+echo "Keep at least ~15% of memory free: under load a model uses more than 'ollama ps' shows. If short, lower num_ctx or PARALLEL and re-run."
+ss -ltn | grep -E ':11434|:@@PORT@@'
+</script>
+<script type="text/plain" id="src_vm2gpus">
+#!/bin/bash
+# Run on VM2 as root, after the Ollama step and the VM2 nginx step. Re-running is safe.
+# One Ollama per GPU: each sees only its own card, its models are loaded at every start and never unloaded,
+# and several users are answered at once. The first line is the existing ollama.service (127.0.0.1:11434,
+# nginx /ollama/); each further line is ollama-gpu<N>.service (127.0.0.1:11435, 11436 ..., nginx /ollama-gpu<N>/).
+# All read the same model store (no second download). Restarting interrupts chats for a few seconds.
+set -euo pipefail
+umask 022                # STIG/CIS: root's umask is 077
+
+#  GPU (nvidia-smi index)  port  chats-at-once  KV-cache  models (model@context, trailing ! = always hot)
+INST=(
+@@INST@@)
+EMBED='@@EMBED@@'        # the embedding model (warmed up with /api/embed instead of /api/generate)
+IDLE='@@KEEPALIVE@@'           # models without ! unload after this idle time
+
+[ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
+command -v nvidia-smi >/dev/null || { echo "nvidia-smi not found: install the NVIDIA driver first"; exit 1; }
+OLLAMA_BIN=$(readlink -f "$(command -v ollama)")
+uuid() { nvidia-smi --query-gpu=index,uuid --format=csv,noheader | awk -F', ' -v i="$1" '$1==i {print $2}'; }
+name() { local e=${1%!}; echo "${e%@*}"; }                        # model@ctx! -> model
+ctx()  { local e=${1%!}; case "$e" in *@*) echo "${e##*@}";; esac; }  # model@ctx! -> ctx
+hot()  { case "$1" in *!) return 0;; esac; return 1; }               # trailing ! = always hot
+has_model() { OLLAMA_HOST=127.0.0.1:11434 ollama list | awk 'NR>1 {print $1}' | grep -qxF -e "$1" -e "$1:latest"; }
+
+# Check everything before changing anything
+for spec in "${INST[@]}"; do
+  set -- $spec; g=$1; shift 4
+  [ -n "$(uuid "$g")" ] || { echo "There is no GPU $g. GPUs:"; nvidia-smi -L; exit 1; }
+  for e in "$@"; do has_model "$(name "$e")" || { echo "Model '$(name "$e")' is not pulled. 'ollama list' shows:"; OLLAMA_HOST=127.0.0.1:11434 ollama list; exit 1; }; done
+done
+
+MODELS=$(systemctl show ollama -p Environment --value | tr ' ' '\n' | sed -n 's/^OLLAMA_MODELS=//p')
+OHOME=$(getent passwd ollama | cut -d: -f6)
+[ -n "$MODELS" ] || MODELS="$OHOME/.ollama/models"
+[ -d "$MODELS" ] || { echo "model store $MODELS not found"; exit 1; }
+
+cat > /usr/local/sbin/ollama-preload <<'PRELOAD_EOF'
+@@PRELOAD@@PRELOAD_EOF
+chmod 755 /usr/local/sbin/ollama-preload
+
+SITE=/etc/nginx/sites-available/owui-tools
+[ -f "$SITE" ] && cp -p "$SITE" "$SITE.bak-gpus"
+add_location() {   # path port
+  [ -f "$SITE" ] || return 0
+  grep -q "location /$1/ {" "$SITE" && return 0
+  awk -v loc="$1" -v port="$2" '
+    /^    location \/ollama\/ \{/ && !done {
+      print "    location /" loc "/ {"
+      print "        proxy_set_header Host 127.0.0.1:" port ";"
+      print "        proxy_set_header Origin \"\";"
+      print "        proxy_pass http://127.0.0.1:" port "/;"
+      print "    }"; done=1 }
+    { print }' "$SITE" > "$SITE.new" && mv "$SITE.new" "$SITE"
+}
+
+# Always-hot models: a chat without its own keep_alive resets a model to the default idle time, so a timer
+# re-pins them every 5 minutes (instant when already loaded at that context).
+cat > /usr/local/sbin/ollama-repin <<'REPIN_EOF'
+#!/bin/bash
+# re-pin every line of /etc/ollama-pins.list:  port model chat|embed num_ctx
+grep -v '^#' /etc/ollama-pins.list 2>/dev/null | while read -r p m k c; do [ -n "$m" ] && /usr/local/sbin/ollama-preload "$p" "$m" "$k" "$c"; done
+REPIN_EOF
+chmod 755 /usr/local/sbin/ollama-repin
+cat > /etc/systemd/system/ollama-repin.service <<'UNIT_EOF'
+[Unit]
+Description=Re-pin the always-hot Ollama models
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ollama-repin
+UNIT_EOF
+cat > /etc/systemd/system/ollama-repin.timer <<'UNIT_EOF'
+[Unit]
+Description=Re-pin the always-hot Ollama models every 5 minutes
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+UNIT_EOF
+echo "# port model kind num_ctx  (written by ollama-vm2-gpus.sh)" > /etc/ollama-pins.list
+keep=" "
+for spec in "${INST[@]}"; do
+  set -- $spec; g=$1; p=$2; par=$3; kv=$4; shift 4
+  dctx=""; pins=""
+  for e in "$@"; do
+    k=chat; [ "$(name "$e")" = "$EMBED" ] && k=embed
+    [ $k = chat ] && [ -z "$dctx" ] && dctx=$(ctx "$e")
+    hot "$e" || continue
+    pins="$pins
+ExecStartPost=/usr/local/sbin/ollama-preload $p $(name "$e") $k $(ctx "$e")"
+    echo "$p $(name "$e") $k $(ctx "$e")" >> /etc/ollama-pins.list
+  done
+  env="Environment=\"CUDA_VISIBLE_DEVICES=$(uuid "$g")\"
+Environment=\"OLLAMA_NUM_PARALLEL=$par\"
+Environment=\"OLLAMA_MAX_LOADED_MODELS=$#\"
+Environment=\"OLLAMA_KV_CACHE_TYPE=$kv\"
+Environment=\"OLLAMA_FLASH_ATTENTION=1\"
+Environment=\"OLLAMA_MAX_QUEUE=256\"
+Environment=\"OLLAMA_KEEP_ALIVE=$IDLE\"${dctx:+
+Environment=\"OLLAMA_CONTEXT_LENGTH=$dctx\"}
+TimeoutStartSec=900$pins"
+  if [ "$p" = 11434 ]; then
+    # "zz-" sorts after override.conf from the Ollama step, so these values win there
+    printf '# GPU %s: %s (written by ollama-vm2-gpus.sh)\n[Service]\n%s\n' "$g" "$*" "$env" > /etc/systemd/system/ollama.service.d/zz-gpu-pin.conf
+  else
+    u=ollama-gpu$g; keep="$keep$u "
+    cat > /etc/systemd/system/$u.service <<EOF
+# GPU $g: $* (written by ollama-vm2-gpus.sh)
+[Unit]
+Description=Ollama on GPU $g (127.0.0.1:$p)
+After=network-online.target ollama.service
+Wants=network-online.target
+
+[Service]
+ExecStart=$OLLAMA_BIN serve
+User=ollama
+Group=ollama
+Restart=always
+RestartSec=3
+Environment="HOME=$OHOME"
+Environment="OLLAMA_MODELS=$MODELS"
+Environment="OLLAMA_HOST=127.0.0.1:$p"
+Environment="OLLAMA_NOPRUNE=1"
+$env
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    add_location "ollama-gpu$g" "$p"
+  fi
+done
+
+# Per-GPU services no longer in the list
+for f in /etc/systemd/system/ollama-gpu*.service /etc/systemd/system/ollama-embed.service; do
+  [ -e "$f" ] || continue; u=$(basename "$f" .service)
+  case "$keep" in *" $u "*) ;; *) systemctl disable --now "$u" >/dev/null 2>&1 || true; rm -f "$f"; echo "removed $u (not in the list any more)";; esac
+done
+
+if [ -f "$SITE" ]; then
+  if nginx -t 2>/dev/null; then systemctl reload nginx
+  else cp -p "$SITE.bak-gpus" "$SITE"; echo "nginx rejected the new locations: restored the old site"; exit 1; fi
+else echo "nginx site $SITE not found: run the VM2 nginx step first"; fi
+
+echo "Restarting Ollama and loading every model (can take a few minutes)..."
+systemctl daemon-reload
+systemctl restart ollama
+for u in $keep; do systemctl enable -q "$u"; systemctl restart "$u"; done
+systemctl enable -q --now ollama-repin.timer
+
+echo; echo "== GPUs"; nvidia-smi --query-gpu=index,name,memory.used,memory.total --format=csv,noheader
+bad=0
+for spec in "${INST[@]}"; do
+  set -- $spec
+  echo "== GPU $1, 127.0.0.1:$2 (always-hot models: 100% GPU, Forever, CONTEXT = its number; others load when used)"
+  OLLAMA_HOST=127.0.0.1:$2 ollama ps
+  OLLAMA_HOST=127.0.0.1:$2 ollama ps | awk 'NR>1' | grep -q CPU && bad=1
+done
+[ $bad = 0 ] || echo "WARNING: a model is partly on the CPU (slow): it does not fit on its card. Lower its context or chats-at-once and re-run."
+</script>
 <script type="text/plain" id="src_diag_docker">
 # Where does Open WebUI listen? (VM1, Docker). Read-only. Run as root or a docker-group user.
 C=@@NAME@@        # container name
@@ -649,7 +955,11 @@ const EXAMPLE = {
           {name: "win1", address: "10.0.0.23", port: 22, os: "windows", mode: "rw"}],
   exec_user: "mcp-exec", max_timeout: 120, approve: "confirm",
   mcpo: [{name: "time", command: "uvx", args: "mcp-server-time --local-timezone=UTC"}],
-  remote: [], tok_ssh: "", tok_mcpo: "", pkg_src: "internet", pkg_url: ""
+  remote: [], tok_ssh: "", tok_mcpo: "", pkg_src: "internet", pkg_url: "",
+  vm2_gpus: [{gpu: 0, models: "gemma4:e2b@131072!", parallel: 5, kv: "q8_0"},
+             {gpu: 1, models: "granite4.2@131072 nomic-embed-text@8192!", parallel: 5, kv: "q8_0"}],
+  nodes: [{name: "gb10-1", fqdn: "gb10-1.example.lan", ip: "10.0.0.31", models: "gpt-oss:120b@131072! nemotron-3.5-lightning:30b@262144", parallel: 5, kv: "q8_0"},
+          {name: "gb10-2", fqdn: "gb10-2.example.lan", ip: "10.0.0.32", models: "inkling-2-mini:26b-a5b@262144!", parallel: 5, kv: "f16"}]
 };
 const SIMPLE = ["vm1_fqdn","vm1_ip","owui_port","owui_mode","owui_name","ui_cidrs","vm2_fqdn","vm2_ip","vm2_port","site_name","vm1_alt",
   "models","embed_model","ctx","keepalive","exec_user","max_timeout","tok_ssh","tok_mcpo","pkg_src","pkg_url"];
@@ -703,6 +1013,8 @@ function drawTables() {
   rowInputs(document.querySelector("#hosts_t tbody"), S.hosts, [{k:"name"},{k:"address"},{k:"port",num:1,w:"58px"},{k:"os",opts:["linux","windows"]},{k:"mode",opts:["ro","rw"]}]);
   rowInputs(document.querySelector("#mcpo_t tbody"), S.mcpo, [{k:"name"},{k:"command"},{k:"args"}]);
   rowInputs(document.querySelector("#remote_t tbody"), S.remote, [{k:"name"},{k:"url"},{k:"auth",opts:["none","bearer"]}]);
+  rowInputs(document.querySelector("#vm2gpu_t tbody"), S.vm2_gpus, [{k:"gpu",num:1,w:"44px"},{k:"models"},{k:"parallel",num:1,w:"48px"},{k:"kv",opts:["q8_0","f16"]}]);
+  rowInputs(document.querySelector("#nodes_t tbody"), S.nodes, [{k:"name",w:"70px"},{k:"fqdn"},{k:"ip",w:"96px"},{k:"models"},{k:"parallel",num:1,w:"48px"},{k:"kv",opts:["q8_0","f16"]}]);
 }
 
 // ---------------------------------------------------------------- generators
@@ -730,6 +1042,23 @@ function validate() {
     if (!m.command) w.push(["bad", "mcpo server '" + m.name + "' has no command."]);
   });
   if (!S.hosts.length) w.push(["", "No machines listed: the SSH tool steps are skipped."]);
+  const gseen = new Set();
+  S.vm2_gpus.forEach(g => {
+    if (gseen.has(+g.gpu)) w.push(["bad", "VM2 GPU " + g.gpu + " is listed twice."]); gseen.add(+g.gpu);
+    if (!parseModels(g.models).length) w.push(["bad", "VM2 GPU " + g.gpu + " has no models."]);
+  });
+  if (S.vm2_gpus.length && S.embed_model && !vm2Inst().some(i => i.models.some(m => m.name === S.embed_model)))
+    w.push(["", "The embedding model " + S.embed_model + " is on none of the VM2 GPUs: add it to one (e.g. " + S.embed_model + "@8192)."]);
+  const nseen = new Set();
+  S.nodes.forEach(nd => {
+    if (!okName(nd.name)) w.push(["bad", "GPU node name '" + nd.name + "' must be a–z, 0–9 and dashes."]);
+    if (nseen.has(nd.name)) w.push(["bad", "GPU node name '" + nd.name + "' is used twice."]); nseen.add(nd.name);
+    if (!nd.fqdn) w.push(["bad", "GPU node '" + nd.name + "' has no FQDN."]);
+    if (!isIP(nd.ip)) w.push(["bad", "GPU node '" + nd.name + "' IP is not an IPv4 address."]);
+    if (!parseModels(nd.models).length) w.push(["bad", "GPU node '" + nd.name + "' has no models."]);
+  });
+  [...vm2Inst().map(i => ["VM2 GPU " + i.gpu, i.models]), ...S.nodes.map(nd => [nd.name, parseModels(nd.models)])].forEach(([where, ms]) =>
+    ms.forEach(m => { if (!m.ctx) w.push(["", where + ": give " + m.name + " a context (" + m.name + "@32768). Without one Ollama uses the model's default, which can be 1M and fill the memory."]); }));
   if ((S.pkg_src === "proxy" || S.pkg_src === "mirror") && !/^https?:\/\//.test(S.pkg_url)) w.push(["bad", "Give the " + S.pkg_src + " URL (http:// or https://)."]);
   if (S.pkg_src !== "internet") {
     S.mcpo.forEach(m => {
@@ -796,6 +1125,39 @@ echo "$(ls wheels | wc -l) files in owui-wheels.tgz. On VM2, in the folder with 
 `;
 }
 
+// ---- GPU layout: one Ollama per VM2 GPU, and GPU nodes ----
+function parseModels(s) {
+  return (s || "").split(/\s+/).filter(Boolean).map(e => {
+    const hot = e.endsWith("!"); if (hot) e = e.slice(0, -1);
+    const i = e.lastIndexOf("@"); return i > 0 ? {name: e.slice(0, i), ctx: +e.slice(i + 1) || 0, hot} : {name: e, ctx: 0, hot};
+  });
+}
+function vm2Inst() {   // first GPU = the existing ollama.service on 11434 (/ollama/), then 11435... (/ollama-gpu<N>/)
+  return S.vm2_gpus.map((g, i) => ({gpu: +g.gpu || 0, port: 11434 + i, loc: i === 0 ? "ollama" : "ollama-gpu" + (+g.gpu || 0),
+    parallel: +g.parallel || 4, kv: g.kv || "q8_0", models: parseModels(g.models)}));
+}
+function embedLoc() { const i = vm2Inst().find(x => x.models.some(m => m.name === S.embed_model)); return i ? i.loc : "ollama"; }
+function nodeURL(nd) { return "https://" + nd.fqdn + ":" + S.vm2_port; }
+function mspec(ms) { return ms.map(m => m.name + (m.ctx ? "@" + m.ctx : "") + (m.hot ? "!" : "")).join(" "); }
+function genVm2Gpus() {
+  return fillPh(raw("src_vm2gpus"), {INST: vm2Inst().map(i => `"${i.gpu} ${i.port} ${i.parallel} ${i.kv} ${mspec(i.models)}"\n`).join(""),
+    EMBED: S.embed_model, KEEPALIVE: S.keepalive || "30m", PRELOAD: raw("src_preload")});
+}
+function genNode(nd) {
+  const u = S.pkg_url, px = S.pkg_src === "proxy";
+  return fillPh(raw("src_node"), {NAME: nd.name, FQDN: nd.fqdn, IP: nd.ip, PORT: S.vm2_port, VM1_IP: S.vm1_ip,
+    MODELS: mspec(parseModels(nd.models)), KEEPALIVE: S.keepalive || "30m", PARALLEL: +nd.parallel || 4, KV: nd.kv || "q8_0", PRELOAD: raw("src_preload"),
+    PKGENV: px ? `export http_proxy=${sq(u)} https_proxy=${sq(u)} HTTP_PROXY=${sq(u)} HTTPS_PROXY=${sq(u)} no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost` :
+            S.pkg_src === "internet" ? "" : "# No direct internet here: install Ollama and copy the models (~/.ollama/models of a connected Ollama) by hand first.",
+    PROXYENV: px ? `Environment="HTTPS_PROXY=${u}"\nEnvironment="NO_PROXY=127.0.0.1,localhost"\n` : ""});
+}
+function ctxRows() {
+  const rows = [];
+  vm2Inst().forEach(i => i.models.forEach(m => { if (m.ctx && m.name !== S.embed_model) rows.push([m.name, "VM2 GPU " + i.gpu, m.ctx, m.hot]); }));
+  S.nodes.forEach(nd => parseModels(nd.models).forEach(m => { if (m.ctx) rows.push([m.name, nd.name, m.ctx, m.hot]); }));
+  return rows;
+}
+
 function genTLS() {
   const alt = [S.vm1_fqdn, ...S.vm1_alt.split(",").map(s => s.trim()).filter(Boolean)];
   return `#!/bin/bash
@@ -808,7 +1170,8 @@ if [ ! -f ca.key ]; then
   openssl genrsa -out ca.key 4096
   openssl req -x509 -new -key ca.key -sha256 -days 3650 -subj ${sq("/CN=" + S.site_name + " Root CA")} -out ca.crt
 fi
-mk() {  # name  cn  san-list
+mk() {  # name  cn  san-list   (kept if it exists: re-running only adds new ones)
+  [ -f "$1.crt" ] && return 0
   openssl genrsa -out "$1.key" 2048
   openssl req -new -key "$1.key" -subj "/CN=$2" -out "$1.csr"
   printf 'subjectAltName=%s\\nbasicConstraints=CA:FALSE\\nkeyUsage=digitalSignature,keyEncipherment\\nextendedKeyUsage=serverAuth\\n' "$3" > "$1.ext"
@@ -816,7 +1179,7 @@ mk() {  # name  cn  san-list
 }
 mk vm1 ${sq(S.vm1_fqdn)} ${sq(alt.map(a => "DNS:" + a).join(",") + ",IP:" + S.vm1_ip)}
 mk vm2 ${sq(S.vm2_fqdn)} ${sq("DNS:" + S.vm2_fqdn + ",IP:" + S.vm2_ip)}
-chmod 600 ./*.key
+${S.nodes.map(nd => `mk ${nd.name} ${sq(nd.fqdn)} ${sq("DNS:" + nd.fqdn + ",IP:" + nd.ip)}\n`).join("")}chmod 600 ./*.key
 
 # install VM2's own files
 install -d -m 755 /etc/nginx/ssl
@@ -828,7 +1191,7 @@ openssl verify -CAfile ca.crt vm1.crt vm2.crt
 echo
 echo "Now copy vm1.crt, vm1.key and ca.crt to VM1 (they are used in the VM1 nginx step):"
 echo "  scp $D/vm1.crt $D/vm1.key $D/ca.crt <you>@${S.vm1_ip}:/tmp/"
-echo "Import $D/ca.crt into your workstations' trust store so browsers accept https://${S.vm1_fqdn}"
+${S.nodes.map(nd => `echo "  scp $D/${nd.name}.crt $D/${nd.name}.key <you>@${nd.ip}:/tmp/      # GPU node ${nd.name}"\n`).join("")}echo "Import $D/ca.crt into your workstations' trust store so browsers accept https://${S.vm1_fqdn}"
 `;
 }
 function genTLSExisting() {
@@ -851,6 +1214,7 @@ install -m 644 /path/to/your-root-ca.crt /usr/local/share/ca-certificates/site-c
 }
 function genOllama() {
   const models = S.models.split(/\s+/).filter(Boolean);
+  vm2Inst().forEach(i => i.models.forEach(m => { if (!models.includes(m.name)) models.push(m.name); }));
   if (S.embed_model && !models.includes(S.embed_model)) models.push(S.embed_model);
   return `#!/bin/bash
 # Run on VM2 as root. Ollama settings + model downloads.
@@ -1372,6 +1736,7 @@ curl -s ${hdr} -H 'Authorization: Bearer ${S.tok_ssh}' \\
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_hosts","arguments":{}}}' ${sc()}/ssh/mcp   # your machines
 ` : ""}${S.mcpo.map(m => `curl -s -o /dev/null -w '%{http_code}\\n' -H 'Authorization: Bearer ${S.tok_mcpo}' ${sc()}/mcpo/${m.name}/openapi.json   # 200`).join("\n")}
 
+${vm2Inst().slice(1).map(i => `curl -s ${sc()}/${i.loc}/api/ps | head -c 300; echo    # GPU ${i.gpu}: its models\n`).join("")}${S.nodes.map(nd => `curl -s ${nodeURL(nd)}/ollama/api/ps | head -c 300; echo    # ${nd.name}: its pinned models\n`).join("")}
 # From any OTHER machine (not VM1): must be refused
 curl -sk -o /dev/null -w '%{http_code}\\n' ${sc()}/ollama/api/version   # 403
 `;
@@ -1433,6 +1798,14 @@ function render() {
     `<p class="why">One HTTPS server on ${esc(S.vm2_ip)}:${S.vm2_port}. Only VM1 is allowed in. Ollama needs no token; the SSH tool and mcpo need their bearer token, which nginx checks and then strips. The Host header is rewritten to 127.0.0.1 because the servers only accept loopback Host names.</p>` +
     fileBlock("07-nginx-vm2.sh", genNginxVM2()) +
     `<div class="check"><b>Check:</b> <code>nginx -t</code> says <code>syntax is ok</code> and <code>test is successful</code>.</div>`));
+  if (S.vm2_gpus.length) steps.push(step("s-gpus", ++n, "vm2", "VM2 GPUs: one Ollama per card, models kept loaded",
+    `<p class="why">${vm2Inst().map(i => `GPU ${i.gpu} → <code>${esc(i.models.map(m => m.name).join(", "))}</code> on 127.0.0.1:${i.port} (nginx <code>/${i.loc}/</code>, ${i.parallel} chats at once, ${i.kv} KV cache)`).join("; ")}. Each Ollama sees only its card; all read the same model store. Always-hot models (<code>!</code>) are loaded at every start and re-pinned every 5 minutes; the others load when used and unload after ${esc(S.keepalive || "30m")} idle. Restarting interrupts chats for a few seconds.</p>` +
+    fileBlock("ollama-vm2-gpus.sh", genVm2Gpus()) +
+    `<div class="check"><b>Check:</b> every model shows <code>100% GPU</code>, <code>Forever</code> and its context. A <code>CPU</code> share means it does not fit on its card: lower that model's context or the chats and re-run.</div>`));
+  if (S.nodes.length) steps.push(step("s-nodes", ++n, "tgt", "GPU nodes: Ollama, pinned models, HTTPS",
+    `<p class="why">Run each node's script on that node, after copying its certificate from VM2 to the node's <code>/tmp</code> (the certificate step prints the scp line). It installs Ollama if missing and listens on 127.0.0.1 only; pulls the listed models; keeps the always-hot ones (<code>!</code>) loaded at the given context, also after a restart or reboot (re-pinned every 5 minutes), and lets the others unload after ${esc(S.keepalive || "30m")} idle; answers the given chats at once per model (flash attention, one load slot per model); and puts nginx HTTPS on the node's IP, port ${S.vm2_port}, for VM1 only. The original Ollama override is kept as <code>override.conf.bak-before-node-script</code>.</p>` +
+    S.nodes.map(nd => fileBlock("ollama-node-" + nd.name + ".sh", genNode(nd))).join("") +
+    `<div class="check"><b>Check:</b> <code>ollama ps</code> shows every model with <code>100% GPU</code>, <code>Forever</code> and CONTEXT = your number. Keep ~15% of memory free: under load a model uses more than <code>ollama ps</code> shows.</div>`));
   steps.push(step("s-nginx1", ++n, "vm1", "HTTPS for Open WebUI (nginx on VM1)",
     `<p class="why">Users get https://${esc(S.vm1_fqdn)}; nginx passes websockets and streaming through. ${S.ui_cidrs ? "Only " + esc(S.ui_cidrs) + " may reach it." : "Any network may reach it (set CIDRs on the left to limit)."}</p>` +
     fileBlock("08-nginx-vm1.sh", genNginxVM1()) +
@@ -1449,7 +1822,10 @@ function render() {
   S.remote.forEach(r => tsRows.push(["MCP", r.url, "", r.auth === "bearer" ? "Bearer" : "None", r.auth === "bearer" ? "(the vendor's token)" : "", r.name, r.name]));
   let ui = `<ol class="click">
   <li><b>Admin Panel › Settings › Connections › Ollama API</b>: edit the default connection (or + add) → URL <code>${esc(sc())}/ollama</code> → verify (the check icon) → Save. Your models appear in the model picker.</li>
-  <li><b>Admin Panel › Settings › Documents</b>: Embedding model engine <code>Ollama</code>, model <code>${esc(S.embed_model)}</code> → Save. (Needed for uploads and knowledge bases.)</li>`;
+  ${vm2Inst().length > 1 || S.nodes.length ? `<li><b>Same page, + one more Ollama connection each</b>: ${[...vm2Inst().slice(1).map(i => sc() + "/" + i.loc), ...S.nodes.map(nd => nodeURL(nd) + "/ollama")].map(u => `<code>${esc(u)}</code>`).join(", ")} → verify → Save. Each lists only its own models.</li>` : ""}
+  <li><b>Admin Panel › Settings › Documents</b>: Embedding model engine <code>Ollama</code>, URL <code>${esc(sc())}/${embedLoc()}</code>, model <code>${esc(S.embed_model)}</code> → Save. (Needed for uploads and knowledge bases.)</li>
+  ${ctxRows().length ? `<li><b>Workspace › Models</b> → each model below → edit → <b>Advanced Params</b>: <b>Context Length (num_ctx)</b> = the number below, and for always-hot models <b>Keep Alive</b> = <code>-1</code> → Save. num_ctx must match what the script pinned: any other value (or none, which can mean the model's 1M default) makes the first chat reload the model at that size and can push another model out. Keep Alive -1 stops each chat from resetting the model to the idle time (the scripts also re-pin every 5 minutes).
+    <table class="ref"><tr><th>Model</th><th>Runs on</th><th>num_ctx</th><th>Keep Alive</th></tr>${ctxRows().map(r => `<tr><td><code>${esc(r[0])}</code></td><td>${esc(r[1])}</td><td><code>${r[2]}</code></td><td>${r[3] ? "<code>-1</code> (always hot)" : "leave empty (unloads after " + esc(S.keepalive || "30m") + " idle)"}</td></tr>`).join("")}</table></li>` : ""}`;
   if (tsRows.length) ui += `<li><b>Admin Panel › Settings › Integrations › Tools › External Tool Servers › + Add Connection</b>, once per row below. Leave access empty (= admins only) unless others need it. Use the verify icon before Save.
     <table class="ref"><tr><th>Type</th><th>URL</th><th>OpenAPI path</th><th>Auth</th><th>Key</th><th>ID / name</th></tr>
     ${tsRows.map(r => `<tr><td>${r[0]}</td><td><code>${esc(r[1])}</code></td><td>${r[2] ? "<code>" + r[2] + "</code>" : "—"}</td><td>${r[3]}</td><td><code style="word-break:break-all">${esc(r[4])}</code></td><td>${esc(r[5])} / ${esc(r[6])}</td></tr>`).join("")}</table></li>`;
@@ -1578,6 +1954,8 @@ document.addEventListener("click", e => {
 $("inputs").addEventListener("input", e => { if (!e.target.closest("table")) render(); });
 $("inputs").addEventListener("change", e => { if (!e.target.closest("table")) render(); });
 $("add_host").onclick = () => { S.hosts.push({name: "host" + (S.hosts.length + 1), address: "", port: 22, os: "linux", mode: "ro"}); drawTables(); render(); };
+$("add_vm2gpu").onclick = () => { S.vm2_gpus.push({gpu: S.vm2_gpus.length, models: "", parallel: 5, kv: "q8_0"}); drawTables(); render(); };
+$("add_node").onclick = () => { S.nodes.push({name: "gpu" + (S.nodes.length + 1), fqdn: "", ip: "", models: "", parallel: 5, kv: "q8_0"}); drawTables(); render(); };
 $("add_mcpo").onclick = () => { S.mcpo.push({name: "server" + (S.mcpo.length + 1), command: "", args: ""}); drawTables(); render(); };
 $("add_remote").onclick = () => { S.remote.push({name: "remote" + (S.remote.length + 1), url: "https://", auth: "bearer"}); drawTables(); render(); };
 $("regen").onclick = () => { if (confirm("Make new tokens? Anything already configured with the old ones must be updated.")) { S.tok_ssh = token(); S.tok_mcpo = token(); toForm(); render(); } };
