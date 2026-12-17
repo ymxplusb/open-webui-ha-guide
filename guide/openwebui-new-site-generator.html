@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open WebUI + Ollama + MCP — new site setup generator</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d232b;--mute:#5b6675;--line:#dde2e8;--acc:#1f6feb;--ok:#1a7f37;--warn:#9a6700;--bad:#cf222e;--code:#0f1720;--codeink:#e6edf3;
+--vm1:#6f42c1;--vm2:#0969da;--tgt:#bc4c00;--ui:#1a7f37}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:22px 28px}
+header h1{margin:0 0 4px;font-size:22px}
+header p{margin:0;color:var(--mute);max-width:980px}
+main{display:grid;grid-template-columns:minmax(380px,460px) 1fr;gap:22px;padding:22px 28px;align-items:start}
+@media (max-width:1100px){main{grid-template-columns:1fr}}
+#out{min-width:0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+#inputs{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+@media (max-width:1100px){#inputs{position:static;max-height:none}}
+h2{font-size:17px;margin:18px 0 8px}
+h2:first-child{margin-top:0}
+h3{font-size:15px;margin:0}
+label{display:block;font-size:12.5px;color:var(--mute);margin:8px 0 3px}
+input[type=text],input[type=number],select,textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:13.5px ui-monospace,SFMono-Regular,Consolas,monospace;background:#fff;color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.hint{font-size:12px;color:var(--mute);margin-top:3px}
+table.ed{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+table.ed th{text-align:left;color:var(--mute);font-weight:600;padding:3px 3px}
+table.ed td{padding:2px 3px}
+table.ed input,table.ed select{padding:5px 6px;font-size:12.5px}
+button{font:13px system-ui,sans-serif;border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 10px;cursor:pointer;color:var(--ink)}
+button:hover{border-color:var(--acc);color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.pri:hover{filter:brightness(1.08);color:#fff}
+button.x{padding:3px 7px;color:var(--bad)}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.radio{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;margin-top:4px}
+.radio label{display:flex;gap:5px;align-items:center;margin:0;color:var(--ink);font-size:13.5px}
+#warn{margin:0 0 14px;padding:0;list-style:none}
+#warn li{background:#fff8c5;border:1px solid #e9d96b;border-radius:6px;padding:7px 10px;margin-bottom:6px;font-size:13.5px}
+#warn li.bad{background:#ffebe9;border-color:#f3b2ad}
+.step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.step .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.num{font-weight:700;color:var(--mute);min-width:28px}
+.where{font-size:11.5px;font-weight:700;letter-spacing:.03em;padding:2px 8px;border-radius:20px;color:#fff;text-transform:uppercase}
+.w-vm1{background:var(--vm1)}.w-vm2{background:var(--vm2)}.w-tgt{background:var(--tgt)}.w-ui{background:var(--ui)}.w-any{background:#57606a}
+.why{color:var(--mute);margin:8px 0 6px;font-size:14px}
+.file{margin-top:10px;border:1px solid #2b3440;border-radius:8px;overflow:hidden}
+.fh{display:flex;justify-content:space-between;align-items:center;background:#1b2430;color:#c9d4e0;padding:6px 10px;font:12.5px ui-monospace,Consolas,monospace;gap:8px}
+.fh .acts{display:flex;gap:6px}
+.fh button{background:#2b3645;border-color:#3b4757;color:#dbe4ee;padding:3px 9px;font-size:12px}
+.fh button:hover{border-color:#8ab4f8;color:#fff}
+pre{margin:0;background:var(--code);color:var(--codeink);padding:12px 14px;overflow:auto;max-height:460px;font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
+.check{margin-top:10px;font-size:13.5px;background:#eef6ee;border:1px solid #b7dcbf;border-radius:6px;padding:8px 10px}
+.check b{color:var(--ok)}
+.note{margin-top:10px;font-size:13.5px;background:#f0f4ff;border:1px solid #c8d6f7;border-radius:6px;padding:8px 10px}
+.risk{margin-top:10px;font-size:13.5px;background:#ffebe9;border:1px solid #f3b2ad;border-radius:6px;padding:8px 10px}
+ol.click{margin:8px 0 0;padding-left:20px;font-size:14px}
+ol.click li{margin-bottom:5px}
+code{font:12.5px ui-monospace,Consolas,monospace;background:#eef1f4;padding:1px 5px;border-radius:4px}
+.topo{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0 4px}
+.box{border-radius:8px;padding:10px;color:#fff;font-size:13px}
+.box b{display:block;font-size:13.5px;margin-bottom:3px}
+.box small{opacity:.9;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;display:block}
+@media (max-width:800px){.topo{grid-template-columns:1fr 1fr}}
+.toc{columns:2;font-size:13.5px;margin:6px 0 0;padding-left:18px}
+.toc a{color:var(--acc);text-decoration:none}
+table.ref{border-collapse:collapse;width:100%;font-size:13.5px;margin-top:6px}
+table.ref th,table.ref td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+table.ref th{background:#f3f5f8}
+</style>
+</head>
+<body>
+<header>
+  <h1>Open WebUI + Ollama + MCP — new site setup generator</h1>
+  <p>Fill in your site's names and addresses on the left. The steps on the right rewrite themselves: nginx configs, the Ollama settings,
+  an SSH tool server with read-only or read-write access per machine, an mcpo bridge for other MCP servers, the scripts that prepare each
+  machine, and the Open WebUI clicks. Everything runs in this page; nothing is sent anywhere. Your inputs (including the generated tokens)
+  are kept in this browser's local storage — use <b>Clear saved</b> when you are done on a shared computer.</p>
+</header>
+<main>
+<section id="inputs" class="panel">
+  <h2>1. Your site</h2>
+  <div class="row2">
+    <div><label>VM1 — Open WebUI FQDN</label><input type="text" id="vm1_fqdn"></div>
+    <div><label>VM1 IP</label><input type="text" id="vm1_ip"></div>
+  </div>
+  <div class="row2">
+    <div><label>Port Open WebUI listens on (VM1)</label><input type="number" id="owui_port"></div>
+    <div><label>How Open WebUI runs on VM1</label>
+      <select id="owui_mode"><option value="docker">Docker / Compose</option><option value="systemd">pip / systemd service</option></select></div>
+  </div>
+  <div class="row2">
+    <div><label>Docker container / systemd unit name</label><input type="text" id="owui_name"></div>
+    <div><label>Networks allowed to the UI (CIDR, comma; empty = any)</label><input type="text" id="ui_cidrs"></div>
+  </div>
+  <div class="row2">
+    <div><label>VM2 — Ollama + tools FQDN</label><input type="text" id="vm2_fqdn"></div>
+    <div><label>VM2 IP</label><input type="text" id="vm2_ip"></div>
+  </div>
+  <div class="row2">
+    <div><label>VM2 tools HTTPS port</label><input type="number" id="vm2_port"></div>
+    <div><label>Site name (used in the CA name)</label><input type="text" id="site_name"></div>
+  </div>
+
+  <h2>2. Certificates</h2>
+  <div class="radio">
+    <label><input type="radio" name="tls" value="ownca"> Make a small private CA (script)</label>
+    <label><input type="radio" name="tls" value="existing"> I already have certs from my CA</label>
+  </div>
+  <div class="hint">Either way the files end up at <code>/etc/nginx/ssl/&lt;fqdn&gt;.crt|.key</code> and the CA at <code>/usr/local/share/ca-certificates/site-ca.crt</code>.</div>
+  <label>Extra DNS names for the VM1 certificate (comma, optional)</label><input type="text" id="vm1_alt">
+
+  <h2>3. Ollama (VM2)</h2>
+  <label>Models to pull (one per line)</label><textarea id="models"></textarea>
+  <div class="row3">
+    <div><label>Embedding model</label><input type="text" id="embed_model"></div>
+    <div><label>Default context</label><input type="number" id="ctx"></div>
+    <div><label>Keep alive</label><input type="text" id="keepalive"></div>
+  </div>
+  <div class="radio" style="margin-top:8px">
+    <label><input type="checkbox" id="ollama_local"> Ollama listens on 127.0.0.1 only (reached through nginx)</label>
+  </div>
+
+  <h2>4. Machines the AI may SSH into</h2>
+  <div class="hint">Name = short id the model uses (a–z, 0–9, dash). <b>ro</b> = no sudo/admin (read what a normal user can, plus logs).
+  <b>rw</b> = passwordless sudo (Linux) or local Administrator (Windows).</div>
+  <table class="ed" id="hosts_t"><thead><tr><th>name</th><th>address</th><th>port</th><th>OS</th><th>mode</th><th></th></tr></thead><tbody></tbody></table>
+  <div class="btns"><button id="add_host">+ machine</button></div>
+  <div class="row2">
+    <div><label>Account created on each machine</label><input type="text" id="exec_user"></div>
+    <div><label>Max seconds per command</label><input type="number" id="max_timeout"></div>
+  </div>
+  <label>Approval before each command</label>
+  <div class="radio">
+    <label><input type="radio" name="approve" value="confirm"> Ask me every time (recommended)</label>
+    <label><input type="radio" name="approve" value="direct"> No prompt (direct MCP)</label>
+  </div>
+
+  <h2>5. Other MCP servers (optional)</h2>
+  <div class="hint"><b>Local stdio servers</b> run on VM2 behind mcpo (each becomes an OpenAPI tool server). Command and args exactly as the server's README shows.</div>
+  <table class="ed" id="mcpo_t"><thead><tr><th>name</th><th>command</th><th>args (space separated)</th><th></th></tr></thead><tbody></tbody></table>
+  <div class="btns"><button id="add_mcpo">+ stdio server</button></div>
+  <div class="hint" style="margin-top:10px"><b>Remote MCP servers</b> that already speak Streamable HTTP (e.g. a vendor's <code>/mcp</code> URL). Open WebUI connects to them directly.</div>
+  <table class="ed" id="remote_t"><thead><tr><th>name</th><th>URL</th><th>auth</th><th></th></tr></thead><tbody></tbody></table>
+  <div class="btns"><button id="add_remote">+ remote server</button></div>
+
+  <h2>6. Tokens</h2>
+  <div class="hint">Made in this browser with <code>crypto.getRandomValues</code>. They go into the nginx token files on VM2 and into Open WebUI.</div>
+  <label>SSH tool token</label><input type="text" id="tok_ssh" readonly>
+  <label>mcpo token</label><input type="text" id="tok_mcpo" readonly>
+  <div class="btns">
+    <button id="regen">New tokens</button>
+    <button id="export">Export settings</button>
+    <button id="importb">Import settings</button><input type="file" id="importf" accept=".json" style="display:none">
+    <button id="reset">Example values</button>
+    <button id="clear">Clear saved</button>
+  </div>
+</section>
+
+<section id="out">
+  <ul id="warn"></ul>
+  <div class="panel" style="margin-bottom:16px">
+    <h2 style="margin-top:0">What you are building</h2>
+    <div class="topo" id="topo"></div>
+    <div class="why">Users reach Open WebUI on VM1 over HTTPS. Open WebUI reaches everything else through one HTTPS endpoint on VM2
+    (<span id="sc_url"></span>), which only VM1 may call. Behind it: Ollama, the SSH tool server and mcpo, all bound to 127.0.0.1.
+    The SSH tool server logs in to each machine with its own key, as a dedicated account, and only from VM2's address.</div>
+    <b style="font-size:14px">Order</b>
+    <ol class="toc" id="toc"></ol>
+  </div>
+  <div id="steps"></div>
+</section>
+</main>
+
+<script type="text/plain" id="src_server">
+#!/usr/bin/env python3
+"""ssh-mcp: an MCP server (streamable HTTP) that runs shell commands on a fixed list of hosts over SSH.
+
+Tools:  list_hosts()                         -> the hosts, their OS and access mode
+        run_command(host, command, timeout)  -> exit code, stdout, stderr
+
+Access is decided ON EACH TARGET by the account the key logs in as:
+  mode "ro"  account has no sudo; it can read what an ordinary user (plus the adm / systemd-journal groups) can read
+  mode "rw"  account has passwordless sudo (Linux) or is a local Administrator (Windows)
+The command travels on stdin, never on the remote command line. Every call is written to the audit log.
+Config: /etc/ssh-mcp/config.json (override with SSH_MCP_CONFIG). Written for mcp==2.3.0.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
+
+CONFIG_PATH = Path(os.environ.get("SSH_MCP_CONFIG", "/etc/ssh-mcp/config.json"))
+CFG = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+HOSTS = CFG["hosts"]                       # name -> {address, port, os, mode, user, aliases}
+KEY_DIR = Path(CFG.get("key_dir", "/etc/ssh-mcp/keys"))
+KNOWN_HOSTS = Path(CFG.get("known_hosts", "/etc/ssh-mcp/known_hosts"))
+AUDIT = Path(CFG.get("audit_log", "/var/log/ssh-mcp/audit.jsonl"))
+MAX_TIMEOUT = int(CFG.get("max_timeout_seconds", 120))
+MAX_OUTPUT = int(CFG.get("max_output_chars", 60000))
+MAX_COMMAND = int(CFG.get("max_command_chars", 60000))
+
+ALIASES = {}
+for _name, _h in HOSTS.items():
+    for _a in [_name, _h["address"], *_h.get("aliases", [])]:
+        ALIASES[str(_a).lower()] = _name
+
+REMOTE = {
+    # bash reads the script from stdin; the remote `timeout` stops it even if the SSH session is lost
+    "linux": "timeout -k 5 {t} /bin/bash -s",
+    "windows": 'powershell -NoProfile -NonInteractive -Command "$s=[Console]::In.ReadToEnd(); '
+               'try { Invoke-Expression $s; if ($LASTEXITCODE) { exit $LASTEXITCODE } } '
+               'catch { Write-Error $_; exit 1 }"',
+}
+
+mcp = MCPServer(
+    "ssh-exec",
+    instructions=(
+        "Runs shell commands on the hosts listed by list_hosts. Call list_hosts first. Batch related commands into ONE "
+        "multi-line run_command call. Hosts in mode 'ro' have no sudo: do not attempt changes there. On 'rw' Linux hosts "
+        "prefix privileged commands with sudo. Windows hosts take PowerShell. Never run a destructive command the user "
+        "did not ask for; say what you will change before you change it."
+    ),
+)
+
+
+def _audit(entry):
+    try:
+        AUDIT.parent.mkdir(parents=True, exist_ok=True)
+        with AUDIT.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(entry) + "\n")
+    except OSError as e:  # the call still reports; the journal keeps the line
+        print("audit write failed: %s" % e, file=sys.stderr)
+
+
+def _cut(s):
+    return (s[:MAX_OUTPUT] + "\n...[cut at %d chars]" % MAX_OUTPUT, True) if len(s) > MAX_OUTPUT else (s, False)
+
+
+@mcp.tool()
+def list_hosts() -> list[dict]:
+    """List the hosts this server can reach: name, address, OS (linux or windows) and mode (ro = read only, rw = read and write with sudo/admin)."""
+    return [{"name": n, "address": h["address"], "os": h.get("os", "linux"), "mode": h.get("mode", "ro"),
+             "aliases": h.get("aliases", [])} for n, h in sorted(HOSTS.items())]
+
+
+@mcp.tool()
+def run_command(host: str, command: str, timeout_seconds: int = 60) -> dict:
+    """Run a shell script on one host and return exit_code, stdout and stderr.
+
+    host: a name, alias or address from list_hosts.
+    command: one or more lines. Linux runs it with bash (use sudo on 'rw' hosts for privileged steps);
+             Windows runs it as PowerShell. Put several related commands in ONE call.
+    timeout_seconds: 1 to the server maximum (default 60).
+    """
+    name = ALIASES.get(str(host).strip().lower())
+    if not name:
+        raise ToolError("unknown host %r; known: %s" % (host, ", ".join(sorted(HOSTS))))
+    if not command.strip():
+        raise ToolError("command is empty")
+    if len(command) > MAX_COMMAND:
+        raise ToolError("command is longer than %d characters" % MAX_COMMAND)
+    h = HOSTS[name]
+    t = max(1, min(int(timeout_seconds), MAX_TIMEOUT))
+    osname = h.get("os", "linux")
+    argv = ["ssh", "-T", "-F", "/dev/null", "-i", str(KEY_DIR / name), "-p", str(h.get("port", 22)),
+            "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=yes",
+            "-o", "UserKnownHostsFile=%s" % KNOWN_HOSTS, "-o", "GlobalKnownHostsFile=/dev/null",
+            "-o", "ConnectTimeout=8", "-o", "ClearAllForwardings=yes", "-o", "ServerAliveInterval=15",
+            "%s@%s" % (h.get("user", "mcp-exec"), h["address"]), REMOTE[osname].format(t=t)]
+    started = time.time()
+    try:
+        p = subprocess.run(argv, input=command.encode("utf-8"), capture_output=True, timeout=t + 15)
+        code, out, err = p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
+        code, out, err = 124, "", "timed out after %d s" % t
+    secs = round(time.time() - started, 2)
+    _audit({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(started)), "host": name, "mode": h.get("mode", "ro"),
+            "exit": code, "seconds": secs, "command": command})
+    out, cut_o = _cut(out)
+    err, cut_e = _cut(err)
+    if code == 255 and not out:
+        err = "SSH connection failed (exit 255). " + err
+    return {"host": name, "mode": h.get("mode", "ro"), "exit_code": code, "seconds": secs,
+            "stdout": out, "stderr": err, "truncated": cut_o or cut_e}
+
+
+if __name__ == "__main__":
+    allowed = ["127.0.0.1:*", "localhost:*"] + ["%s:*" % x for x in CFG.get("public_hostnames", [])] + \
+              list(CFG.get("public_hostnames", []))
+    mcp.run(
+        transport="streamable-http",
+        host=CFG.get("listen_host", "127.0.0.1"),
+        port=int(CFG.get("listen_port", 8765)),
+        streamable_http_path="/mcp",
+        stateless_http=True,
+        json_response=True,
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=allowed,
+                                                     allowed_origins=["https://%s" % x for x in CFG.get("public_hostnames", [])]),
+    )
+</script>
+<script type="text/plain" id="src_tool">
+"""
+title: SSH Exec (confirm each command)
+description: Runs shell commands on the hosts served by the ssh-mcp server, and asks the user to approve every command first. Admins only.
+version: 1.0.0
+"""
+# Open WebUI Workspace > Tools. It calls the SAME ssh-mcp server as the MCP connection, over its /mcp endpoint
+# (stateless JSON-RPC), with the bearer token from the valves. Use this tool instead of the raw MCP connection when
+# you want a human to approve each command.
+import asyncio
+import json
+import ssl
+import urllib.request
+
+from pydantic import BaseModel, Field
+
+
+class Tools:
+    class Valves(BaseModel):
+        MCP_URL: str = Field("https://__MCP_FQDN__/mcp", description="ssh-mcp endpoint")
+        BEARER_TOKEN: str = Field("", description="the ssh-mcp bearer token")
+        CA_BUNDLE: str = Field("", description="CA file for a private CA (empty = system trust store)")
+        CONFIRM_EACH_COMMAND: bool = Field(True, description="Ask the user to approve every command before it runs.")
+        DEFAULT_TIMEOUT_SECONDS: int = Field(60, description="Default per-command timeout in seconds.")
+
+    def __init__(self):
+        self.valves = self.Valves()
+        self._id = 0
+
+    def _rpc(self, tool: str, args: dict, wait: int) -> dict:
+        self._id += 1
+        body = json.dumps({"jsonrpc": "2.0", "id": self._id, "method": "tools/call",
+                           "params": {"name": tool, "arguments": args}}).encode()
+        req = urllib.request.Request(self.valves.MCP_URL, data=body, method="POST", headers={
+            "Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+            "Authorization": "Bearer " + self.valves.BEARER_TOKEN})
+        ctx = ssl.create_default_context(cafile=self.valves.CA_BUNDLE or None)
+        with urllib.request.urlopen(req, timeout=wait, context=ctx) as r:
+            reply = json.loads(r.read())
+        if "error" in reply:
+            return {"error": reply["error"].get("message")}
+        res = reply["result"]
+        text = res["content"][0]["text"] if res.get("content") else ""
+        if res.get("isError"):
+            return {"error": text}
+        try:
+            return json.loads(text)
+        except ValueError:
+            return {"result": text}
+
+    async def list_ssh_hosts(self) -> str:
+        """List the hosts run_ssh_command can reach: name, address, OS and mode (ro = read only, rw = read and write)."""
+        return json.dumps(await asyncio.to_thread(self._rpc, "list_hosts", {}, 30), indent=1)
+
+    async def run_ssh_command(self, host: str, command: str, timeout_seconds: int = 0,
+                              __user__: dict = None, __event_call__=None, __event_emitter__=None) -> str:
+        """
+        Run a command or multi-line script on one host and return exit code, stdout and stderr.
+        Linux hosts run it with bash (prefix privileged steps with sudo on 'rw' hosts); Windows hosts run PowerShell.
+        BATCH YOUR WORK: put every command for the current step into ONE multi-line call, printing a marker
+        (echo "### <what>") before each. Keep read-only checks and changes in separate calls.
+        :param host: a name from list_ssh_hosts
+        :param command: the script to run
+        :param timeout_seconds: optional timeout in seconds
+        """
+        user = __user__ or {}
+        if user.get("role") != "admin":
+            return json.dumps({"error": "SSH Exec is limited to Open WebUI admins."})
+        limit = int(timeout_seconds or self.valves.DEFAULT_TIMEOUT_SECONDS)
+        if self.valves.CONFIRM_EACH_COMMAND:
+            if __event_call__ is None:
+                return json.dumps({"error": "Confirmation is required but this chat cannot show a confirmation dialog."})
+            ok = await __event_call__({"type": "confirmation", "data": {
+                "title": "Run on %s?" % host,
+                "message": "The model wants to run this (timeout %d s):\n\n%s" % (limit, command)}})
+            if not ok:
+                return json.dumps({"host": host, "status": "declined by the user; the command was NOT run"})
+        if __event_emitter__:
+            await __event_emitter__({"type": "status", "data": {"description": "Running on %s..." % host, "done": False}})
+        try:
+            reply = await asyncio.to_thread(self._rpc, "run_command",
+                                            {"host": host, "command": command, "timeout_seconds": limit}, limit + 30)
+        except Exception as e:  # network/TLS/auth failure: report it to the model and the user
+            reply = {"error": "%s: %s" % (type(e).__name__, e)}
+        if __event_emitter__:
+            await __event_emitter__({"type": "status", "data": {
+                "description": "%s: exit %s" % (host, reply.get("exit_code", "error")), "done": True}})
+        return json.dumps(reply, indent=1)
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const KEY = "owui-site-generator-v1";
+const MCP_PIN = "mcp==2.3.0", MCPO_PIN = "mcpo==0.0.22";
+const EXAMPLE = {
+  vm1_fqdn: "owui.example.lan", vm1_ip: "10.0.0.11", owui_port: 8080, owui_mode: "docker", owui_name: "open-webui", ui_cidrs: "",
+  vm2_fqdn: "ollama.example.lan", vm2_ip: "10.0.0.12", vm2_port: 8443, site_name: "Example Site", tls: "ownca", vm1_alt: "",
+  models: "qwen3:8b\ngemma3:12b\nnomic-embed-text", embed_model: "nomic-embed-text", ctx: 16384, keepalive: "30m", ollama_local: true,
+  hosts: [{name: "web1", address: "10.0.0.21", port: 22, os: "linux", mode: "rw"}, {name: "db1", address: "10.0.0.22", port: 22, os: "linux", mode: "ro"},
+          {name: "win1", address: "10.0.0.23", port: 22, os: "windows", mode: "rw"}],
+  exec_user: "mcp-exec", max_timeout: 120, approve: "confirm",
+  mcpo: [{name: "time", command: "uvx", args: "mcp-server-time --local-timezone=UTC"}],
+  remote: [], tok_ssh: "", tok_mcpo: ""
+};
+const SIMPLE = ["vm1_fqdn","vm1_ip","owui_port","owui_mode","owui_name","ui_cidrs","vm2_fqdn","vm2_ip","vm2_port","site_name","vm1_alt",
+  "models","embed_model","ctx","keepalive","exec_user","max_timeout","tok_ssh","tok_mcpo"];
+let S;
+
+function token() { const b = new Uint8Array(32); crypto.getRandomValues(b); return Array.from(b, x => x.toString(16).padStart(2, "0")).join(""); }
+function load() {
+  try { S = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { S = null; }
+  if (!S) S = JSON.parse(JSON.stringify(EXAMPLE));
+  for (const k in EXAMPLE) if (S[k] === undefined) S[k] = JSON.parse(JSON.stringify(EXAMPLE[k]));
+  if (!S.tok_ssh) S.tok_ssh = token();
+  if (!S.tok_mcpo) S.tok_mcpo = token();
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function sq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }   // shell single-quote
+
+function toForm() {
+  for (const k of SIMPLE) $(k).value = S[k];
+  $("ollama_local").checked = !!S.ollama_local;
+  document.querySelectorAll("input[name=tls]").forEach(r => r.checked = r.value === S.tls);
+  document.querySelectorAll("input[name=approve]").forEach(r => r.checked = r.value === S.approve);
+  drawTables();
+}
+function fromForm() {
+  for (const k of SIMPLE) S[k] = $(k).value.trim();
+  S.owui_port = +S.owui_port || 8080; S.vm2_port = +S.vm2_port || 8443; S.ctx = +S.ctx || 16384; S.max_timeout = +S.max_timeout || 120;
+  S.ollama_local = $("ollama_local").checked;
+  S.tls = (document.querySelector("input[name=tls]:checked") || {}).value || "ownca";
+  S.approve = (document.querySelector("input[name=approve]:checked") || {}).value || "confirm";
+}
+function rowInputs(tbody, list, cols) {
+  tbody.innerHTML = "";
+  list.forEach((r, i) => {
+    const tr = document.createElement("tr");
+    cols.forEach(c => {
+      const td = document.createElement("td");
+      let el;
+      if (c.opts) { el = document.createElement("select"); c.opts.forEach(o => { const op = document.createElement("option"); op.value = op.textContent = o; el.appendChild(op); }); }
+      else { el = document.createElement("input"); el.type = c.num ? "number" : "text"; if (c.w) el.style.width = c.w; }
+      el.value = r[c.k] ?? ""; el.addEventListener("input", () => { r[c.k] = c.num ? +el.value : el.value.trim(); render(); });
+      el.addEventListener("change", () => { r[c.k] = c.num ? +el.value : el.value.trim(); render(); });
+      td.appendChild(el); tr.appendChild(td);
+    });
+    const td = document.createElement("td"), b = document.createElement("button");
+    b.className = "x"; b.textContent = "✕"; b.title = "remove"; b.onclick = () => { list.splice(i, 1); drawTables(); render(); };
+    td.appendChild(b); tr.appendChild(td); tbody.appendChild(tr);
+  });
+}
+function drawTables() {
+  rowInputs(document.querySelector("#hosts_t tbody"), S.hosts, [{k:"name"},{k:"address"},{k:"port",num:1,w:"58px"},{k:"os",opts:["linux","windows"]},{k:"mode",opts:["ro","rw"]}]);
+  rowInputs(document.querySelector("#mcpo_t tbody"), S.mcpo, [{k:"name"},{k:"command"},{k:"args"}]);
+  rowInputs(document.querySelector("#remote_t tbody"), S.remote, [{k:"name"},{k:"url"},{k:"auth",opts:["none","bearer"]}]);
+}
+
+// ---------------------------------------------------------------- generators
+const isIP = s => /^(\d{1,3})(\.\d{1,3}){3}$/.test(s) && s.split(".").every(n => +n <= 255);
+const okName = s => /^[a-z0-9][a-z0-9-]{0,39}$/.test(s);
+function sc() { return "https://" + S.vm2_fqdn + ":" + S.vm2_port; }
+
+function validate() {
+  const w = [];
+  if (!S.vm1_fqdn || !S.vm2_fqdn) w.push(["bad", "Both FQDNs are required."]);
+  if (!isIP(S.vm1_ip)) w.push(["bad", "VM1 IP is not an IPv4 address."]);
+  if (!isIP(S.vm2_ip)) w.push(["bad", "VM2 IP is not an IPv4 address."]);
+  if (S.vm1_ip && S.vm1_ip === S.vm2_ip) w.push(["", "VM1 and VM2 have the same IP. This page assumes two machines; on one machine drop the VM2 allowlist step and use 127.0.0.1."]);
+  if (!okName(S.exec_user.replace(/_/g, "-"))) w.push(["bad", "The machine account name is not a valid user name."]);
+  const seen = new Set();
+  S.hosts.forEach(h => {
+    if (!okName(h.name)) w.push(["bad", "Machine name '" + h.name + "' must be a–z, 0–9 and dashes (it names the key file)."]);
+    if (seen.has(h.name)) w.push(["bad", "Machine name '" + h.name + "' is used twice."]); seen.add(h.name);
+    if (!h.address) w.push(["bad", "Machine '" + h.name + "' has no address."]);
+  });
+  const mseen = new Set();
+  S.mcpo.forEach(m => {
+    if (!okName(m.name)) w.push(["bad", "mcpo server name '" + m.name + "' must be a–z, 0–9 and dashes (it becomes a URL path)."]);
+    if (mseen.has(m.name)) w.push(["bad", "mcpo server name '" + m.name + "' is used twice."]); mseen.add(m.name);
+    if (!m.command) w.push(["bad", "mcpo server '" + m.name + "' has no command."]);
+  });
+  if (!S.hosts.length) w.push(["", "No machines listed: the SSH tool steps are skipped."]);
+  if (S.approve === "direct" && S.hosts.some(h => h.mode === "rw")) w.push(["", "Direct MCP with rw machines: the model can run root/admin commands with no prompt. Prefer 'Ask me every time'."]);
+  return w;
+}
+
+function genTLS() {
+  const alt = [S.vm1_fqdn, ...S.vm1_alt.split(",").map(s => s.trim()).filter(Boolean)];
+  return `#!/bin/bash
+# Run ONCE on VM2 as root. Makes a private CA and the two server certificates (VM1 web UI, VM2 tools endpoint).
+# Keep /root/site-ca/ca.key offline afterwards (copy it to safe storage, then remove it from VM2).
+set -euo pipefail
+D=/root/site-ca; install -d -m 700 "$D"; cd "$D"
+if [ ! -f ca.key ]; then
+  openssl genrsa -out ca.key 4096
+  openssl req -x509 -new -key ca.key -sha256 -days 3650 -subj ${sq("/CN=" + S.site_name + " Root CA")} -out ca.crt
+fi
+mk() {  # name  cn  san-list
+  openssl genrsa -out "$1.key" 2048
+  openssl req -new -key "$1.key" -subj "/CN=$2" -out "$1.csr"
+  printf 'subjectAltName=%s\\nbasicConstraints=CA:FALSE\\nkeyUsage=digitalSignature,keyEncipherment\\nextendedKeyUsage=serverAuth\\n' "$3" > "$1.ext"
+  openssl x509 -req -in "$1.csr" -CA ca.crt -CAkey ca.key -CAcreateserial -days 825 -sha256 -extfile "$1.ext" -out "$1.crt"
+}
+mk vm1 ${sq(S.vm1_fqdn)} ${sq(alt.map(a => "DNS:" + a).join(",") + ",IP:" + S.vm1_ip)}
+mk vm2 ${sq(S.vm2_fqdn)} ${sq("DNS:" + S.vm2_fqdn + ",IP:" + S.vm2_ip)}
+chmod 600 ./*.key
+
+# install VM2's own files
+install -d -m 755 /etc/nginx/ssl
+install -m 644 vm2.crt /etc/nginx/ssl/${S.vm2_fqdn}.crt
+install -m 600 vm2.key /etc/nginx/ssl/${S.vm2_fqdn}.key
+install -m 644 ca.crt /usr/local/share/ca-certificates/site-ca.crt && update-ca-certificates
+openssl verify -CAfile ca.crt vm1.crt vm2.crt
+
+echo
+echo "Now copy vm1.crt, vm1.key and ca.crt to VM1 (they are used in the VM1 nginx step):"
+echo "  scp $D/vm1.crt $D/vm1.key $D/ca.crt <you>@${S.vm1_ip}:/tmp/"
+echo "Import $D/ca.crt into your workstations' trust store so browsers accept https://${S.vm1_fqdn}"
+`;
+}
+function genTLSExisting() {
+  return `# On VM2 (root): put your CA-issued certificate for ${S.vm2_fqdn} and the CA certificate in place.
+install -d -m 755 /etc/nginx/ssl
+install -m 644 /path/to/${S.vm2_fqdn}.crt /etc/nginx/ssl/${S.vm2_fqdn}.crt      # include intermediates (leaf first)
+install -m 600 /path/to/${S.vm2_fqdn}.key /etc/nginx/ssl/${S.vm2_fqdn}.key
+install -m 644 /path/to/your-root-ca.crt /usr/local/share/ca-certificates/site-ca.crt && update-ca-certificates
+
+# On VM1 (root): the same for ${S.vm1_fqdn}
+install -d -m 755 /etc/nginx/ssl
+install -m 644 /path/to/${S.vm1_fqdn}.crt /etc/nginx/ssl/${S.vm1_fqdn}.crt
+install -m 600 /path/to/${S.vm1_fqdn}.key /etc/nginx/ssl/${S.vm1_fqdn}.key
+install -m 644 /path/to/your-root-ca.crt /usr/local/share/ca-certificates/site-ca.crt && update-ca-certificates
+
+# The certificates need these names:  VM1  DNS:${S.vm1_fqdn}${S.vm1_alt ? ", " + S.vm1_alt : ""}, IP:${S.vm1_ip}
+#                                     VM2  DNS:${S.vm2_fqdn}, IP:${S.vm2_ip}
+`;
+}
+function genOllama() {
+  const models = S.models.split(/\s+/).filter(Boolean);
+  if (S.embed_model && !models.includes(S.embed_model)) models.push(S.embed_model);
+  return `#!/bin/bash
+# Run on VM2 as root. Ollama settings + model downloads.
+set -euo pipefail
+install -d /etc/systemd/system/ollama.service.d
+cat > /etc/systemd/system/ollama.service.d/override.conf <<'EOF'
+[Service]
+Environment="OLLAMA_HOST=${S.ollama_local ? "127.0.0.1" : "0.0.0.0"}:11434"
+Environment="OLLAMA_KEEP_ALIVE=${S.keepalive}"
+Environment="OLLAMA_FLASH_ATTENTION=1"
+Environment="OLLAMA_KV_CACHE_TYPE=q8_0"
+Environment="OLLAMA_CONTEXT_LENGTH=${S.ctx}"
+EOF
+systemctl daemon-reload && systemctl restart ollama
+for i in $(seq 1 30); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 1; done; echo
+
+# Model downloads (large; run in tmux/screen if your SSH session may drop)
+${models.map(m => "ollama pull " + sq(m)).join("\n")}
+ollama list
+ss -ltnp | grep 11434     # ${S.ollama_local ? "expect 127.0.0.1:11434 only" : "0.0.0.0:11434: restrict it with the firewall"}
+`;
+}
+function hostsConfig() {
+  const hosts = {};
+  S.hosts.forEach(h => { hosts[h.name] = {address: h.address, port: +h.port || 22, os: h.os, mode: h.mode, user: S.exec_user, aliases: [h.address]}; });
+  return JSON.stringify({hosts, key_dir: "/etc/ssh-mcp/keys", known_hosts: "/etc/ssh-mcp/known_hosts",
+    audit_log: "/var/log/ssh-mcp/audit.jsonl", listen_host: "127.0.0.1", listen_port: 8765, public_hostnames: [S.vm2_fqdn],
+    max_timeout_seconds: S.max_timeout, max_output_chars: 60000, max_command_chars: 60000}, null, 2);
+}
+function genSshMcp() {
+  const server = $("src_server").textContent.replace(/^\n/, "");
+  const names = S.hosts.map(h => h.name).join(" ");
+  return `#!/bin/bash
+# Run on VM2 as root. Installs the SSH tool server (MCP, Streamable HTTP) on 127.0.0.1:8765.
+# Re-running is safe: keys that exist are kept, files are rewritten.
+set -euo pipefail
+apt-get update -qq && apt-get install -y -qq python3-venv openssh-client curl jq >/dev/null
+id ssh-mcp >/dev/null 2>&1 || useradd --system --home-dir /var/lib/ssh-mcp --shell /usr/sbin/nologin ssh-mcp
+install -d -m 755 /opt/ssh-mcp
+install -d -m 750 -o root -g ssh-mcp /etc/ssh-mcp
+install -d -m 750 -o ssh-mcp -g ssh-mcp /etc/ssh-mcp/keys /var/log/ssh-mcp
+
+# Python environment (pinned; the server is written for this version)
+[ -x /opt/ssh-mcp/venv/bin/python ] || python3 -m venv /opt/ssh-mcp/venv
+/opt/ssh-mcp/venv/bin/pip install -q --upgrade pip
+/opt/ssh-mcp/venv/bin/pip install -q ${sq(MCP_PIN)}
+# Offline site: on a connected Linux box with the same Python, run
+#   pip download ${MCP_PIN} -d wheels   then copy wheels/ here and use
+#   /opt/ssh-mcp/venv/bin/pip install --no-index --find-links wheels ${MCP_PIN}
+
+cat > /opt/ssh-mcp/server.py <<'PYEOF'
+${server}PYEOF
+
+cat > /etc/ssh-mcp/config.json <<'JSONEOF'
+${hostsConfig()}
+JSONEOF
+chown root:ssh-mcp /etc/ssh-mcp/config.json && chmod 640 /etc/ssh-mcp/config.json
+touch /etc/ssh-mcp/known_hosts && chown ssh-mcp:ssh-mcp /etc/ssh-mcp/known_hosts && chmod 640 /etc/ssh-mcp/known_hosts
+
+# One key per machine (never shared)
+for n in ${names}; do
+  [ -f /etc/ssh-mcp/keys/$n ] || sudo -u ssh-mcp ssh-keygen -q -t ed25519 -N "" -C "ssh-mcp@${S.vm2_fqdn} for $n" -f /etc/ssh-mcp/keys/$n
+done
+
+cat > /etc/systemd/system/ssh-mcp.service <<'EOF'
+[Unit]
+Description=ssh-mcp: MCP tool server that runs commands on listed hosts over SSH
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ssh-mcp
+Group=ssh-mcp
+Environment=SSH_MCP_CONFIG=/etc/ssh-mcp/config.json
+Environment=HOME=/var/lib/ssh-mcp
+StateDirectory=ssh-mcp
+ExecStart=/opt/ssh-mcp/venv/bin/python /opt/ssh-mcp/server.py
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/log/ssh-mcp /etc/ssh-mcp/known_hosts
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# Helper: pin each machine's SSH host key (run AFTER the machines are prepared)
+cat > /usr/local/sbin/ssh-mcp-pin <<'EOF'
+#!/bin/bash
+# usage: ssh-mcp-pin <name>   -- shows the fingerprints; compare with what the prep script printed on that machine
+set -euo pipefail
+n="\${1:?usage: ssh-mcp-pin <name>}"
+a=$(jq -r --arg n "$n" '.hosts[$n].address // empty' /etc/ssh-mcp/config.json); p=$(jq -r --arg n "$n" '.hosts[$n].port // 22' /etc/ssh-mcp/config.json)
+[ -n "$a" ] || { echo "no machine called $n"; exit 1; }
+t=$(mktemp); ssh-keyscan -T 8 -p "$p" "$a" 2>/dev/null | grep -v '^#' > "$t" || true
+[ -s "$t" ] || { echo "no SSH answer from $a:$p"; rm -f "$t"; exit 1; }
+ssh-keygen -lf "$t"
+read -r -p "Do these match the fingerprints printed on $n? [y/N] " ok
+if [ "$ok" = y ]; then
+  ssh-keygen -R "[$a]:$p" -f /etc/ssh-mcp/known_hosts >/dev/null 2>&1 || true; ssh-keygen -R "$a" -f /etc/ssh-mcp/known_hosts >/dev/null 2>&1 || true
+  cat "$t" >> /etc/ssh-mcp/known_hosts; echo "pinned $n"
+else echo "not pinned"; fi
+rm -f "$t" /etc/ssh-mcp/known_hosts.old
+EOF
+# Helper: call the server locally (list_hosts, then 'hostname' on every machine)
+cat > /usr/local/sbin/ssh-mcp-test <<'EOF'
+#!/bin/bash
+set -uo pipefail
+call() { curl -s -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \\
+  -d "$1" http://127.0.0.1:8765/mcp | jq -r '.result.content[0].text // .error.message'; }
+call '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_hosts","arguments":{}}}'
+for n in $(jq -r '.hosts|keys[]' /etc/ssh-mcp/config.json); do
+  echo "== $n"; call "{\\"jsonrpc\\":\\"2.0\\",\\"id\\":2,\\"method\\":\\"tools/call\\",\\"params\\":{\\"name\\":\\"run_command\\",\\"arguments\\":{\\"host\\":\\"$n\\",\\"command\\":\\"hostname\\",\\"timeout_seconds\\":20}}}"
+done
+EOF
+chmod 755 /usr/local/sbin/ssh-mcp-pin /usr/local/sbin/ssh-mcp-test
+
+systemctl daemon-reload && systemctl enable --now ssh-mcp && systemctl restart ssh-mcp
+sleep 3; systemctl --no-pager --lines=5 status ssh-mcp | head -12
+ss -ltnp | grep 8765      # expect 127.0.0.1:8765 only
+
+echo
+echo "===== Run these on each machine (step 6) - one key per machine ====="
+for n in ${names}; do
+  os=$(jq -r --arg n "$n" '.hosts[$n].os' /etc/ssh-mcp/config.json)
+  if [ "$os" = windows ]; then echo "$n (PowerShell as Administrator):  .\\\\prep-$n.ps1 -PublicKey '$(cat /etc/ssh-mcp/keys/$n.pub)'"
+  else echo "$n:  sudo bash prep-$n.sh '$(cat /etc/ssh-mcp/keys/$n.pub)'"; fi
+done
+`;
+}
+function genPrepLinux(h) {
+  return `#!/bin/bash
+# Prepare ${h.name} (${h.address}) for the SSH tool. Mode: ${h.mode === "rw" ? "rw = passwordless sudo" : "ro = no sudo, can read logs"}.
+# Run as root:  sudo bash prep-${h.name}.sh '<the public key line printed by the VM2 install step>'
+set -euo pipefail
+PUBKEY="\${1:?usage: sudo bash prep-${h.name}.sh 'ssh-ed25519 AAAA... ssh-mcp@...'}"
+U=${sq(S.exec_user)}; FROM=${sq(S.vm2_ip)}; MODE=${h.mode}
+[ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
+case "$PUBKEY" in ssh-ed25519\\ *|ssh-rsa\\ *|ecdsa-sha2-*) ;; *) echo "that does not look like a public key line"; exit 1;; esac
+
+id "$U" >/dev/null 2>&1 || useradd -m -s /bin/bash -c "ssh-mcp tool account" "$U"
+passwd -l "$U" >/dev/null                        # key login only
+H=$(getent passwd "$U" | cut -d: -f6)
+install -d -m 700 -o "$U" -g "$U" "$H/.ssh"
+# from= : only VM2 may use the key.  restrict : no port/agent/X11 forwarding, no pty.
+printf 'from="%s",restrict %s\\n' "$FROM" "$PUBKEY" > "$H/.ssh/authorized_keys"
+chown "$U:$U" "$H/.ssh/authorized_keys"; chmod 600 "$H/.ssh/authorized_keys"
+
+if [ "$MODE" = rw ]; then
+  printf '%s ALL=(ALL) NOPASSWD: ALL\\n' "$U" > /etc/sudoers.d/90-ssh-mcp.tmp
+  visudo -cf /etc/sudoers.d/90-ssh-mcp.tmp >/dev/null && mv /etc/sudoers.d/90-ssh-mcp.tmp /etc/sudoers.d/90-ssh-mcp
+  chmod 440 /etc/sudoers.d/90-ssh-mcp
+else
+  rm -f /etc/sudoers.d/90-ssh-mcp
+  for g in adm systemd-journal; do getent group "$g" >/dev/null && usermod -aG "$g" "$U"; done
+fi
+
+# sshd must allow this account; AllowUsers/AllowGroups lists would silently refuse it
+if sshd -T 2>/dev/null | grep -qiE '^(allowusers|allowgroups) '; then
+  echo "WARNING: sshd has AllowUsers/AllowGroups:"; sshd -T | grep -iE '^(allowusers|allowgroups) '
+  echo "         add $U (or one of its groups) there, then: systemctl reload ssh"
+fi
+sshd -T 2>/dev/null | grep -qi '^pubkeyauthentication no' && echo "WARNING: PubkeyAuthentication is off in sshd"
+if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+  ufw allow from "$FROM" to any port ${+h.port || 22} proto tcp comment 'ssh-mcp from VM2'
+fi
+
+echo; echo "Done. $U on $(hostname): mode $MODE, key accepted only from $FROM."
+echo "Host key fingerprints (compare when VM2 runs: ssh-mcp-pin ${h.name}):"
+for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done
+`;
+}
+function genPrepWindows(h) {
+  return `# Prepare ${h.name} (${h.address}) for the SSH tool. Mode: ${h.mode === "rw" ? "rw = local Administrator" : "ro = standard user"}.
+# Run in an elevated PowerShell:  .\\prep-${h.name}.ps1 -PublicKey '<the public key line printed by the VM2 install step>'
+param([Parameter(Mandatory = $true)][string]$PublicKey)
+$ErrorActionPreference = 'Stop'
+$User = '${S.exec_user}'; $From = '${S.vm2_ip}'; $Mode = '${h.mode}'
+if ($PublicKey -notmatch '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-\\S+) ') { throw 'That does not look like a public key line.' }
+
+# OpenSSH Server
+$cap = Get-WindowsCapability -Online -Name 'OpenSSH.Server*'
+if ($cap.State -ne 'Installed') { Add-WindowsCapability -Online -Name $cap.Name | Out-Null }
+Set-Service sshd -StartupType Automatic
+Start-Service sshd
+if (-not (Get-NetFirewallRule -Name 'ssh-mcp-in' -ErrorAction SilentlyContinue)) {
+  New-NetFirewallRule -Name 'ssh-mcp-in' -DisplayName 'SSH from the ssh-mcp host' -Direction Inbound -Protocol TCP \`
+    -LocalPort ${+h.port || 22} -RemoteAddress $From -Action Allow | Out-Null
+}
+
+# Local account with a long random password nobody knows (login is by key only)
+if (-not (Get-LocalUser -Name $User -ErrorAction SilentlyContinue)) {
+  $b = New-Object byte[] 30; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+  $pw = ConvertTo-SecureString ([Convert]::ToBase64String($b) + 'aA1!') -AsPlainText -Force
+  New-LocalUser -Name $User -Password $pw -PasswordNeverExpires -AccountNeverExpires -Description 'ssh-mcp tool account' | Out-Null
+  $pw = $null
+}
+$admins = (Get-LocalGroup -SID 'S-1-5-32-544').Name
+if ($Mode -eq 'rw') { Add-LocalGroupMember -Group $admins -Member $User -ErrorAction SilentlyContinue }
+else { Remove-LocalGroupMember -Group $admins -Member $User -ErrorAction SilentlyContinue }
+
+# Key placement. Windows OpenSSH's default sshd_config ends with "Match Group administrators", which sends every
+# Administrator to administrators_authorized_keys (first match wins). So: rw (Administrator) -> that file;
+# ro (standard user) -> a ProgramData file selected by a "Match User" block (works before the account has a profile).
+$line = 'from="' + $From + '" ' + $PublicKey
+$keyBody = ($PublicKey -split ' ')[1]
+$adminFile = Join-Path $env:ProgramData 'ssh\\administrators_authorized_keys'
+$userFile = Join-Path $env:ProgramData 'ssh\\ssh_mcp_authorized_keys'
+$cfg = Join-Path $env:ProgramData 'ssh\\sshd_config'
+Copy-Item $cfg ($cfg + '.pre-ssh-mcp') -Force
+if ($Mode -eq 'rw') {
+  $keep = @(); if (Test-Path $adminFile) { $keep = @(Get-Content $adminFile | Where-Object { $_ -and ($_ -notlike ('*' + $keyBody + '*')) }) }
+  Set-Content -Path $adminFile -Value (@($keep) + $line) -Encoding ascii
+  icacls $adminFile /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' | Out-Null
+  Remove-Item $userFile -ErrorAction SilentlyContinue
+} else {
+  if (Test-Path $adminFile) {
+    $keep = @(Get-Content $adminFile | Where-Object { $_ -and ($_ -notlike ('*' + $keyBody + '*')) })
+    Set-Content -Path $adminFile -Value $keep -Encoding ascii
+  }
+  Set-Content -Path $userFile -Value $line -Encoding ascii
+  icacls $userFile /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' /grant ($User + ':R') | Out-Null
+  $text = Get-Content $cfg -Raw
+  if ($text -notmatch "(?m)^Match User $User\\s*$") {
+    Add-Content $cfg ("\`r\`nMatch User $User\`r\`n    AuthorizedKeysFile __PROGRAMDATA__/ssh/ssh_mcp_authorized_keys\`r\`n")
+  }
+}
+& (Join-Path $env:WINDIR 'System32\\OpenSSH\\sshd.exe') -t
+if ($LASTEXITCODE -ne 0) { Copy-Item ($cfg + '.pre-ssh-mcp') $cfg -Force; throw 'sshd_config test failed; restored the previous file.' }
+Restart-Service sshd
+
+Write-Output "Done. $User on $env:COMPUTERNAME : mode $Mode, key accepted only from $From."
+Write-Output "Host key fingerprints (compare when VM2 runs: ssh-mcp-pin ${h.name}):"
+Get-ChildItem (Join-Path $env:ProgramData 'ssh\\ssh_host_*_key.pub') | ForEach-Object { & (Join-Path $env:WINDIR 'System32\\OpenSSH\\ssh-keygen.exe') -lf $_.FullName }
+`;
+}
+function genMcpo() {
+  const cfg = {mcpServers: {}};
+  S.mcpo.forEach(m => { cfg.mcpServers[m.name] = {command: m.command, args: (m.args || "").split(/\s+/).filter(Boolean)}; });
+  const needs = new Set(S.mcpo.map(m => m.command));
+  return `#!/bin/bash
+# Run on VM2 as root. mcpo turns each stdio MCP server into an OpenAPI tool server on 127.0.0.1:8790/<name>.
+set -euo pipefail
+apt-get update -qq && apt-get install -y -qq python3-venv curl >/dev/null
+id mcpo >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/mcpo --shell /usr/sbin/nologin mcpo
+install -d -m 755 /opt/mcpo /etc/mcpo
+[ -x /opt/mcpo/venv/bin/python ] || python3 -m venv /opt/mcpo/venv
+/opt/mcpo/venv/bin/pip install -q --upgrade pip
+/opt/mcpo/venv/bin/pip install -q ${sq(MCPO_PIN)}
+${needs.has("uvx") ? `# 'uvx' servers need uv (installs into the mcpo user's home)
+sudo -u mcpo -H sh -c 'curl -LsSf https://astral.sh/uv/install.sh | sh'
+ln -sf /var/lib/mcpo/.local/bin/uvx /usr/local/bin/uvx; ln -sf /var/lib/mcpo/.local/bin/uv /usr/local/bin/uv
+` : ""}${needs.has("npx") || needs.has("node") ? `# 'npx' servers need Node.js 20+
+command -v npx >/dev/null || apt-get install -y -qq nodejs npm >/dev/null
+` : ""}
+cat > /etc/mcpo/config.json <<'JSONEOF'
+${JSON.stringify(cfg, null, 2)}
+JSONEOF
+chmod 644 /etc/mcpo/config.json
+
+cat > /etc/systemd/system/mcpo.service <<'EOF'
+[Unit]
+Description=mcpo: stdio MCP servers as OpenAPI tool servers
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=mcpo
+Group=mcpo
+WorkingDirectory=/var/lib/mcpo
+Environment=HOME=/var/lib/mcpo
+Environment=PATH=/var/lib/mcpo/.local/bin:/usr/local/bin:/usr/bin:/bin
+# No --api-key: it listens on 127.0.0.1 only and nginx checks the bearer token.
+ExecStart=/opt/mcpo/venv/bin/mcpo --host 127.0.0.1 --port 8790 --config /etc/mcpo/config.json
+Restart=on-failure
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload && systemctl enable --now mcpo && systemctl restart mcpo
+sleep 15
+${S.mcpo.map(m => `curl -s -o /dev/null -w '${m.name}: openapi.json %{http_code}\\n' http://127.0.0.1:8790/${m.name}/openapi.json`).join("\n")}
+# A first start can take longer while uvx/npx download the servers: if you see 404/000, wait and run the curl again.
+`;
+}
+function genNginxVM2() {
+  const loc = [];
+  loc.push(`    # Ollama: only VM1 can reach this server block (allow/deny above). No token.
+    location /ollama/ {
+        proxy_set_header Host 127.0.0.1:11434;
+        proxy_set_header Origin "";
+        proxy_pass http://127.0.0.1:11434/;
+    }`);
+  if (S.hosts.length) loc.push(`    # SSH tool server (MCP Streamable HTTP at /ssh/mcp). nginx checks the token, then strips it.
+    location /ssh/ {
+        if ($owui_client = 0) { return 403; }
+        if ($ssh_token_ok = 0) { add_header WWW-Authenticate "Bearer" always; return 401; }
+        proxy_set_header Host 127.0.0.1:8765;
+        proxy_set_header Origin "";
+        proxy_set_header Authorization "";
+        proxy_read_timeout ${S.max_timeout + 60}s;
+        proxy_send_timeout ${S.max_timeout + 60}s;
+        proxy_pass http://127.0.0.1:8765/;
+    }`);
+  if (S.mcpo.length) loc.push(`    # mcpo (OpenAPI at /mcpo/<name>/openapi.json). nginx checks the token, then strips it.
+    location /mcpo/ {
+        if ($owui_client = 0) { return 403; }
+        if ($mcpo_token_ok = 0) { add_header WWW-Authenticate "Bearer" always; return 401; }
+        proxy_set_header Host 127.0.0.1:8790;
+        proxy_set_header Origin "";
+        proxy_set_header Authorization "";
+        proxy_read_timeout 330s;
+        proxy_send_timeout 330s;
+        proxy_pass http://127.0.0.1:8790/;
+    }`);
+  return `#!/bin/bash
+# Run on VM2 as root. One HTTPS endpoint for Open WebUI: ${sc()}
+set -euo pipefail
+apt-get update -qq && apt-get install -y -qq nginx >/dev/null
+install -d -m 750 -o root -g www-data /etc/nginx/owui-tools
+# Token files: one line each, "Bearer <token>" 1;   (root:www-data 0640)
+printf '"Bearer %s" 1;\\n' ${sq(S.tok_ssh)} > /etc/nginx/owui-tools/ssh-token.map
+printf '"Bearer %s" 1;\\n' ${sq(S.tok_mcpo)} > /etc/nginx/owui-tools/mcpo-token.map
+chown root:www-data /etc/nginx/owui-tools/*.map && chmod 640 /etc/nginx/owui-tools/*.map
+
+# "Bearer <64 hex>" map keys need a bigger map hash bucket. It must be set before ANY map in nginx (else
+# "duplicate" or "could not build map_hash"), so it goes in conf.d, which loads before sites-enabled. Once only.
+if ! grep -rqs '^[[:space:]]*map_hash_bucket_size' /etc/nginx/nginx.conf /etc/nginx/conf.d/; then
+  echo 'map_hash_bucket_size 128;' > /etc/nginx/conf.d/00-map-hash-bucket.conf
+fi
+
+cat > /etc/nginx/sites-available/owui-tools <<'EOF'
+# Open WebUI tools endpoint on VM2 (generated). Only VM1 (${S.vm1_ip}) may connect.
+geo $owui_client {
+    default 0;
+    ${S.vm1_ip} 1;
+}
+map $http_authorization $ssh_token_ok {
+    default 0;
+    include /etc/nginx/owui-tools/ssh-token.map;
+}
+map $http_authorization $mcpo_token_ok {
+    default 0;
+    include /etc/nginx/owui-tools/mcpo-token.map;
+}
+map $http_upgrade $owui_tools_connection {
+    default upgrade;
+    ''      '';
+}
+server {
+    listen ${S.vm2_ip}:${S.vm2_port} ssl;
+    server_name ${S.vm2_fqdn};
+    ssl_certificate     /etc/nginx/ssl/${S.vm2_fqdn}.crt;
+    ssl_certificate_key /etc/nginx/ssl/${S.vm2_fqdn}.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    allow ${S.vm1_ip};
+    deny  all;
+
+    access_log /var/log/nginx/owui-tools.access.log;    # the default format does not log Authorization
+    error_log  /var/log/nginx/owui-tools.error.log warn;
+    client_max_body_size 100m;
+
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade           $http_upgrade;
+    proxy_set_header Connection        $owui_tools_connection;
+    proxy_set_header X-Forwarded-For   $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_buffering off;               # streaming (Ollama tokens, MCP)
+    proxy_request_buffering off;
+    proxy_read_timeout 900s;
+    proxy_send_timeout 900s;
+
+    location / { return 404; }
+
+${loc.join("\n\n")}
+}
+EOF
+ln -sf /etc/nginx/sites-available/owui-tools /etc/nginx/sites-enabled/owui-tools
+nginx -t && systemctl reload nginx
+if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+  ufw allow from ${S.vm1_ip} to any port ${S.vm2_port} proto tcp comment 'Open WebUI to tools'
+fi
+`;
+}
+function genNginxVM1() {
+  const cidrs = S.ui_cidrs.split(",").map(s => s.trim()).filter(Boolean);
+  const names = [S.vm1_fqdn, ...S.vm1_alt.split(",").map(s => s.trim()).filter(Boolean)].join(" ");
+  const tlsCopy = S.tls === "ownca" ? `# Certificates made on VM2 (step 2), copied to /tmp on VM1:
+install -d -m 755 /etc/nginx/ssl
+install -m 644 /tmp/vm1.crt /etc/nginx/ssl/${S.vm1_fqdn}.crt
+install -m 600 /tmp/vm1.key /etc/nginx/ssl/${S.vm1_fqdn}.key
+install -m 644 /tmp/ca.crt  /usr/local/share/ca-certificates/site-ca.crt && update-ca-certificates
+shred -u /tmp/vm1.key
+` : `# Certificates: installed in step 2 (/etc/nginx/ssl/${S.vm1_fqdn}.crt|.key and the site CA).
+`;
+  return `#!/bin/bash
+# Run on VM1 as root. HTTPS in front of Open WebUI (which listens on 127.0.0.1:${S.owui_port}).
+set -euo pipefail
+apt-get update -qq && apt-get install -y -qq nginx >/dev/null
+${tlsCopy}
+cat > /etc/nginx/sites-available/open-webui <<'EOF'
+map $http_upgrade $owui_connection {
+    default upgrade;
+    ''      close;
+}
+server {
+    listen 80;
+    server_name ${names};
+    return 301 https://$host$request_uri;
+}
+server {
+    listen 443 ssl;
+    server_name ${names};
+    ssl_certificate     /etc/nginx/ssl/${S.vm1_fqdn}.crt;
+    ssl_certificate_key /etc/nginx/ssl/${S.vm1_fqdn}.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+${cidrs.length ? cidrs.map(c => "    allow " + c + ";").join("\n") + "\n    deny  all;\n" : ""}
+    client_max_body_size 100m;          # uploads (documents, images)
+
+    location / {
+        proxy_pass http://127.0.0.1:${S.owui_port};
+        proxy_http_version 1.1;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade           $http_upgrade;     # websockets (live chat updates)
+        proxy_set_header Connection        $owui_connection;
+        proxy_buffering off;                                  # token streaming
+        proxy_read_timeout 900s;
+        proxy_send_timeout 900s;
+    }
+}
+EOF
+ln -sf /etc/nginx/sites-available/open-webui /etc/nginx/sites-enabled/open-webui
+rm -f /etc/nginx/sites-enabled/default
+nginx -t && systemctl reload nginx
+if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+${cidrs.length ? cidrs.map(c => `  ufw allow from ${c} to any port 80,443 proto tcp comment 'Open WebUI'`).join("\n") : `  ufw allow 80,443/tcp comment 'Open WebUI'`}
+fi
+`;
+}
+function genTrust() {
+  const common = `#!/bin/bash
+# Run on VM1 as root. Open WebUI must trust your CA to call ${sc()}.
+set -euo pipefail
+update-ca-certificates                                  # site-ca.crt was installed in the previous step
+install -d -m 755 /etc/open-webui
+cp /etc/ssl/certs/ca-certificates.crt /etc/open-webui/ca-bundle.crt   # public roots + your site CA
+chmod 644 /etc/open-webui/ca-bundle.crt
+curl -sS -o /dev/null -w 'VM1 host -> tools endpoint: %{http_code} (404 expected = TLS trusted)\\n' ${sc()}/
+`;
+  if (S.owui_mode === "docker") return common + `
+# --- Docker Compose: add these lines to the ${S.owui_name} service, then: docker compose up -d
+#     ports:
+#       - "127.0.0.1:${S.owui_port}:8080"                  # only nginx can reach it
+#     environment:
+#       - WEBUI_URL=https://${S.vm1_fqdn}
+#       - SSL_CERT_FILE=/etc/open-webui/ca-bundle.crt
+#       - REQUESTS_CA_BUNDLE=/etc/open-webui/ca-bundle.crt
+#       - ENABLE_OPENAI_API=false                        # optional: hide the OpenAI connection until you use one
+#     volumes:
+#       - /etc/open-webui/ca-bundle.crt:/etc/open-webui/ca-bundle.crt:ro
+#
+# --- Plain "docker run": recreate the container with the same data volume, plus:
+#   -p 127.0.0.1:${S.owui_port}:8080 -e WEBUI_URL=https://${S.vm1_fqdn} \\
+#   -e SSL_CERT_FILE=/etc/open-webui/ca-bundle.crt -e REQUESTS_CA_BUNDLE=/etc/open-webui/ca-bundle.crt \\
+#   -v /etc/open-webui/ca-bundle.crt:/etc/open-webui/ca-bundle.crt:ro
+#   (docker inspect ${S.owui_name} shows the current -v data volume and env; keep them.)
+
+# After the restart, prove it from INSIDE the container:
+#   docker exec ${S.owui_name} python3 -c "import urllib.request;print(urllib.request.urlopen('${sc()}/ollama/api/version').read())"
+`;
+  return common + `
+# --- pip / systemd: add a drop-in, then restart
+install -d /etc/systemd/system/${S.owui_name}.service.d
+cat > /etc/systemd/system/${S.owui_name}.service.d/site.conf <<'EOF'
+[Service]
+Environment=WEBUI_URL=https://${S.vm1_fqdn}
+Environment=SSL_CERT_FILE=/etc/open-webui/ca-bundle.crt
+Environment=REQUESTS_CA_BUNDLE=/etc/open-webui/ca-bundle.crt
+EOF
+systemctl daemon-reload && systemctl restart ${S.owui_name}
+# Make sure it listens on 127.0.0.1:${S.owui_port} (e.g. "open-webui serve --host 127.0.0.1 --port ${S.owui_port}").
+`;
+}
+function genTool() {
+  return $("src_tool").textContent.replace(/^\n/, "").replace("https://__MCP_FQDN__/mcp", sc() + "/ssh/mcp");
+}
+function genVerify() {
+  const hdr = `-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream'`;
+  return `# From VM1 (as any user). Each line says what to expect.
+curl -s ${sc()}/ollama/api/version                                   # {"version":"..."}
+curl -s ${sc()}/ollama/api/tags | head -c 300; echo                  # your models
+curl -s -o /dev/null -w '%{http_code}\\n' ${sc()}/                    # 404 (nothing else exposed)
+${S.hosts.length ? `curl -s -o /dev/null -w '%{http_code}\\n' -X POST ${sc()}/ssh/mcp     # 401 (no token)
+curl -s ${hdr} -H 'Authorization: Bearer ${S.tok_ssh}' \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_hosts","arguments":{}}}' ${sc()}/ssh/mcp   # your machines
+` : ""}${S.mcpo.map(m => `curl -s -o /dev/null -w '%{http_code}\\n' -H 'Authorization: Bearer ${S.tok_mcpo}' ${sc()}/mcpo/${m.name}/openapi.json   # 200`).join("\n")}
+
+# From any OTHER machine (not VM1): must be refused
+curl -sk -o /dev/null -w '%{http_code}\\n' ${sc()}/ollama/api/version   # 403
+`;
+}
+
+// ---------------------------------------------------------------- render
+const FILES = {};
+function fileBlock(name, text, lang) {
+  FILES[name] = text;
+  return `<div class="file"><div class="fh"><span>${esc(name)}</span><span class="acts">
+  <button data-copy="${esc(name)}">copy</button><button data-dl="${esc(name)}">download</button></span></div>
+  <pre>${esc(text)}</pre></div>`;
+}
+function step(id, n, where, title, body) {
+  const W = {vm1: ["w-vm1", "VM1 · Open WebUI"], vm2: ["w-vm2", "VM2 · Ollama + tools"], tgt: ["w-tgt", "each machine"], ui: ["w-ui", "Open WebUI in the browser"], any: ["w-any", "anywhere"]}[where];
+  return {id, n, title, html: `<div class="step" id="${id}"><div class="hd"><span class="num">${n}</span><span class="where ${W[0]}">${W[1]}</span><h3>${esc(title)}</h3></div>${body}</div>`};
+}
+function render() {
+  fromForm(); save();
+  for (const k in FILES) delete FILES[k];
+  const w = validate();
+  $("warn").innerHTML = w.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join("");
+  $("sc_url").textContent = sc();
+  $("topo").innerHTML = `
+    <div class="box" style="background:#57606a"><b>Users</b><small>https://${esc(S.vm1_fqdn)}</small></div>
+    <div class="box" style="background:var(--vm1)"><b>VM1 · Open WebUI</b><small>${esc(S.vm1_ip)} · nginx :443 → 127.0.0.1:${S.owui_port}</small></div>
+    <div class="box" style="background:var(--vm2)"><b>VM2 · tools endpoint</b><small>${esc(S.vm2_ip)}:${S.vm2_port}<br>/ollama/ → :11434${S.hosts.length ? "<br>/ssh/ → :8765" : ""}${S.mcpo.length ? "<br>/mcpo/ → :8790" : ""}</small></div>
+    <div class="box" style="background:var(--tgt)"><b>Machines</b><small>${S.hosts.map(h => esc(h.name) + " (" + h.mode + ")").join("<br>") || "none"}</small></div>`;
+
+  const steps = [];
+  let n = 0;
+  steps.push(step("s-tls", ++n, S.tls === "ownca" ? "vm2" : "any", "Certificates",
+    `<p class="why">${S.tls === "ownca" ? "Creates a private CA and server certificates for both VMs (names and IPs as SANs), installs VM2's, and tells you what to copy to VM1." : "Put your CA-issued certificates where the nginx configs expect them."}</p>` +
+    fileBlock(S.tls === "ownca" ? "01-make-certs.sh" : "01-install-certs.txt", S.tls === "ownca" ? genTLS() : genTLSExisting()) +
+    `<div class="check"><b>Check:</b> <code>openssl verify</code> prints <code>OK</code> for both certificates.</div>`));
+  steps.push(step("s-ollama", ++n, "vm2", "Ollama settings and models",
+    `<p class="why">${S.ollama_local ? "Binds Ollama to 127.0.0.1 so the only way in is the tools endpoint (VM1 only). If other machines use this Ollama directly today, untick the box on the left first." : "Ollama stays on all interfaces: limit port 11434 with the firewall."} Flash attention and a q8_0 KV cache halve KV memory.</p>` +
+    fileBlock("02-ollama.sh", genOllama()) +
+    `<div class="check"><b>Check:</b> <code>ollama list</code> shows the models; <code>ss -ltnp | grep 11434</code> shows ${S.ollama_local ? "127.0.0.1 only" : "the listener"}.</div>`));
+  if (S.hosts.length) steps.push(step("s-sshmcp", ++n, "vm2", "SSH tool server",
+    `<p class="why">A small MCP server (Python, official SDK pinned to <code>${MCP_PIN}</code>) with two tools: <code>list_hosts</code> and <code>run_command</code>. Runs as its own system user, listens on 127.0.0.1:8765, one SSH key per machine, host keys pinned, every command written to <code>/var/log/ssh-mcp/audit.jsonl</code>. Commands go over stdin; Linux commands are killed on the machine after the timeout.</p>` +
+    fileBlock("03-install-ssh-mcp.sh", genSshMcp()) +
+    `<div class="check"><b>Check:</b> the service is <code>active (running)</code>, listens on <code>127.0.0.1:8765</code>, and the script ends by printing one ready-to-run line per machine (with that machine's public key). Keep that output for the next step.</div>`));
+  if (S.hosts.length) {
+    const files = S.hosts.map(h => h.os === "windows" ? fileBlock("prep-" + h.name + ".ps1", genPrepWindows(h)) : fileBlock("prep-" + h.name + ".sh", genPrepLinux(h))).join("");
+    steps.push(step("s-prep", ++n, "tgt", "Prepare each machine",
+      `<p class="why">Copy each script to its machine and run it with the line the previous step printed. It creates <code>${esc(S.exec_user)}</code> (no usable password), installs the key so it only works from VM2 (${esc(S.vm2_ip)}), and grants <b>rw</b> (sudo / Administrator) or <b>ro</b> (no sudo; Linux gets the adm and systemd-journal groups to read logs). It warns if sshd's AllowUsers/AllowGroups would refuse the account, and prints the host key fingerprints.</p>` + files +
+      `<p class="why" style="margin-top:12px">Back on VM2, pin each machine's host key and test:</p>` +
+      fileBlock("05-pin-and-test.sh", S.hosts.map(h => "ssh-mcp-pin " + h.name).join("\n") + "\nssh-mcp-test\n") +
+      `<div class="check"><b>Check:</b> <code>ssh-mcp-test</code> prints each machine's hostname with <code>"exit_code": 0</code>. Exit 255 = SSH refused: wrong key, AllowUsers, firewall, or the host key is not pinned.</div>`));
+  }
+  if (S.mcpo.length) steps.push(step("s-mcpo", ++n, "vm2", "Other MCP servers through mcpo",
+    `<p class="why">mcpo (<code>${MCPO_PIN}</code>, in its own venv: it needs a different MCP SDK than the SSH server) starts each stdio server and serves it as an OpenAPI tool server at <code>127.0.0.1:8790/&lt;name&gt;</code>. Add or remove servers in the table on the left and re-run.</p>` +
+    fileBlock("06-install-mcpo.sh", genMcpo()) +
+    `<div class="check"><b>Check:</b> each server answers <code>openapi.json 200</code>.</div>`));
+  steps.push(step("s-nginx2", ++n, "vm2", "Tools endpoint (nginx on VM2)",
+    `<p class="why">One HTTPS server on ${esc(S.vm2_ip)}:${S.vm2_port}. Only VM1 is allowed in. Ollama needs no token; the SSH tool and mcpo need their bearer token, which nginx checks and then strips. The Host header is rewritten to 127.0.0.1 because the servers only accept loopback Host names.</p>` +
+    fileBlock("07-nginx-vm2.sh", genNginxVM2()) +
+    `<div class="check"><b>Check:</b> <code>nginx -t</code> says <code>syntax is ok</code> and <code>test is successful</code>.</div>`));
+  steps.push(step("s-nginx1", ++n, "vm1", "HTTPS for Open WebUI (nginx on VM1)",
+    `<p class="why">Users get https://${esc(S.vm1_fqdn)}; nginx passes websockets and streaming through. ${S.ui_cidrs ? "Only " + esc(S.ui_cidrs) + " may reach it." : "Any network may reach it (set CIDRs on the left to limit)."}</p>` +
+    fileBlock("08-nginx-vm1.sh", genNginxVM1()) +
+    `<div class="check"><b>Check:</b> https://${esc(S.vm1_fqdn)} opens the Open WebUI sign-in page without a certificate warning (after your workstation trusts the CA).</div>`));
+  steps.push(step("s-trust", ++n, "vm1", "Let Open WebUI trust your CA",
+    `<p class="why">Open WebUI is a Python app: it uses <code>SSL_CERT_FILE</code> / <code>REQUESTS_CA_BUNDLE</code>, not the host's store, so it gets a bundle file with the public roots plus your CA. It also binds Open WebUI to 127.0.0.1 so nobody bypasses nginx.</p>` +
+    fileBlock("09-owui-trust.sh", genTrust()) +
+    `<div class="check"><b>Check:</b> the <code>docker exec … urlopen</code> line prints Ollama's version (no <code>CERTIFICATE_VERIFY_FAILED</code>).</div>`));
+
+  // UI steps
+  const tsRows = [];
+  if (S.hosts.length && S.approve === "direct") tsRows.push(["MCP", sc() + "/ssh/mcp", "", "Bearer", S.tok_ssh, "ssh-exec", "SSH Exec"]);
+  S.mcpo.forEach(m => tsRows.push(["OpenAPI", sc() + "/mcpo/" + m.name, "openapi.json", "Bearer", S.tok_mcpo, m.name, m.name]));
+  S.remote.forEach(r => tsRows.push(["MCP", r.url, "", r.auth === "bearer" ? "Bearer" : "None", r.auth === "bearer" ? "(the vendor's token)" : "", r.name, r.name]));
+  let ui = `<ol class="click">
+  <li><b>Admin Panel › Settings › Connections › Ollama API</b>: edit the default connection (or + add) → URL <code>${esc(sc())}/ollama</code> → verify (the check icon) → Save. Your models appear in the model picker.</li>
+  <li><b>Admin Panel › Settings › Documents</b>: Embedding model engine <code>Ollama</code>, model <code>${esc(S.embed_model)}</code> → Save. (Needed for uploads and knowledge bases.)</li>`;
+  if (tsRows.length) ui += `<li><b>Admin Panel › Settings › Integrations › Tools › External Tool Servers › + Add Connection</b>, once per row below. Leave access empty (= admins only) unless others need it. Use the verify icon before Save.
+    <table class="ref"><tr><th>Type</th><th>URL</th><th>OpenAPI path</th><th>Auth</th><th>Key</th><th>ID / name</th></tr>
+    ${tsRows.map(r => `<tr><td>${r[0]}</td><td><code>${esc(r[1])}</code></td><td>${r[2] ? "<code>" + r[2] + "</code>" : "—"}</td><td>${r[3]}</td><td><code style="word-break:break-all">${esc(r[4])}</code></td><td>${esc(r[5])} / ${esc(r[6])}</td></tr>`).join("")}</table></li>`;
+  if (S.hosts.length && S.approve === "confirm") ui += `<li><b>Workspace › Tools › +</b> (create): paste the tool below, ID <code>ssh_exec</code>, Save. Then its <b>gear (Valves)</b>: <code>BEARER_TOKEN</code> = <code style="word-break:break-all">${esc(S.tok_ssh)}</code> (leave <code>CA_BUNDLE</code> empty: the container's <code>SSL_CERT_FILE</code> already trusts your CA). Do <b>not</b> also add the SSH server under External Tool Servers, or the model could skip the prompt.</li>`;
+  ui += `<li><b>Workspace › Models</b> → edit each model that should use tools → <b>Tools</b>: tick ${S.hosts.length ? (S.approve === "confirm" ? "<b>SSH Exec (confirm each command)</b>" : "<b>ssh-exec</b>") : ""}${S.mcpo.length || S.remote.length ? " and the tool servers" : ""} → <b>Advanced Params › Function Calling = Native</b> → Save. A tool does nothing until it is ticked on the model (or switched on in the chat's <b>+</b> menu).</li>
+  <li>New chat with that model: <i>“List the hosts you can reach, then show uptime on each.”</i> ${S.approve === "confirm" ? "Each command pops up an approval dialog first." : ""}</li></ol>`;
+  if (S.hosts.length && S.approve === "confirm") ui += fileBlock("ssh_exec_tool.py", genTool());
+  ui += `<div class="risk"><b>Risk you are accepting:</b> a model with this tool has a shell on the listed machines (root/Administrator on <b>rw</b> ones). Text the model reads (logs, web pages, tickets) can try to steer it (prompt injection). Keep the approval prompt on, keep <b>rw</b> to the machines that need it, give tools to admins only, and read <code>/var/log/ssh-mcp/audit.jsonl</code> on VM2.</div>`;
+  steps.push(step("s-ui", ++n, "ui", "Wire it up in Open WebUI", ui));
+  steps.push(step("s-verify", ++n, "vm1", "Prove it end to end", fileBlock("10-verify.sh", genVerify()) +
+    `<table class="ref" style="margin-top:10px"><tr><th>Symptom</th><th>Cause / fix</th></tr>
+    <tr><td><code>421 Invalid Host header</code></td><td>The MCP server only accepts loopback Host names: the nginx location must set <code>Host 127.0.0.1:&lt;port&gt;</code>.</td></tr>
+    <tr><td><code>401</code> from /ssh/ or /mcpo/</td><td>Wrong or missing bearer token in Open WebUI (or in the tool's Valves).</td></tr>
+    <tr><td><code>403</code></td><td>The caller is not VM1 (${esc(S.vm1_ip)}); fix the allow line if VM1's address changed.</td></tr>
+    <tr><td><code>CERTIFICATE_VERIFY_FAILED</code> in Open WebUI logs</td><td>The container does not have <code>SSL_CERT_FILE</code> pointing at the bundle with your CA (step "trust").</td></tr>
+    <tr><td>Tool result <code>exit_code 255</code></td><td>SSH refused: run <code>ssh-mcp-pin &lt;name&gt;</code>, check AllowUsers/AllowGroups, the firewall, and that the prep script got the right key.</td></tr>
+    <tr><td>Model says it “can't run commands” / “is read-only”</td><td>The tool is not ticked on that model (Workspace › Models › Tools) or Function Calling is not Native.</td></tr>
+    <tr><td>Error mentions <code>mcp.server.fastmcp</code></td><td>A different MCP SDK version got installed: this server needs <code>${MCP_PIN}</code>.</td></tr></table>`));
+
+  $("steps").innerHTML = steps.map(s => s.html).join("");
+  $("toc").innerHTML = steps.map(s => `<li><a href="#${s.id}">${esc(s.title)}</a></li>`).join("");
+}
+
+// ---------------------------------------------------------------- events
+document.addEventListener("click", e => {
+  const c = e.target.dataset.copy, d = e.target.dataset.dl;
+  if (c !== undefined) { navigator.clipboard.writeText(FILES[c]).then(() => { e.target.textContent = "copied"; setTimeout(() => e.target.textContent = "copy", 1200); }); }
+  if (d !== undefined) {
+    const text = d.endsWith(".ps1") ? FILES[d].replace(/\r?\n/g, "\r\n") : FILES[d];
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type: "text/plain"})); a.download = d; a.click(); URL.revokeObjectURL(a.href);
+  }
+});
+$("inputs").addEventListener("input", e => { if (!e.target.closest("table")) render(); });
+$("inputs").addEventListener("change", e => { if (!e.target.closest("table")) render(); });
+$("add_host").onclick = () => { S.hosts.push({name: "host" + (S.hosts.length + 1), address: "", port: 22, os: "linux", mode: "ro"}); drawTables(); render(); };
+$("add_mcpo").onclick = () => { S.mcpo.push({name: "server" + (S.mcpo.length + 1), command: "", args: ""}); drawTables(); render(); };
+$("add_remote").onclick = () => { S.remote.push({name: "remote" + (S.remote.length + 1), url: "https://", auth: "bearer"}); drawTables(); render(); };
+$("regen").onclick = () => { if (confirm("Make new tokens? Anything already configured with the old ones must be updated.")) { S.tok_ssh = token(); S.tok_mcpo = token(); toForm(); render(); } };
+$("reset").onclick = () => { if (confirm("Replace your inputs with the example values?")) { S = JSON.parse(JSON.stringify(EXAMPLE)); S.tok_ssh = token(); S.tok_mcpo = token(); toForm(); render(); } };
+$("clear").onclick = () => { if (confirm("Remove the saved inputs and tokens from this browser?")) { localStorage.removeItem(KEY); load(); toForm(); render(); } };
+$("export").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], {type: "application/json"})); a.download = "owui-site-settings.json"; a.click(); };
+$("importb").onclick = () => $("importf").click();
+$("importf").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { S = JSON.parse(t); load_fill(); toForm(); render(); } catch (x) { alert("Not a settings file: " + x.message); } }); };
+function load_fill() { for (const k in EXAMPLE) if (S[k] === undefined) S[k] = JSON.parse(JSON.stringify(EXAMPLE[k])); if (!S.tok_ssh) S.tok_ssh = token(); if (!S.tok_mcpo) S.tok_mcpo = token(); }
+
+load(); toForm(); render();
+</script>
+</body>
+</html>

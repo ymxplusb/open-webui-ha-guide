@@ -9,6 +9,14 @@ Open WebUI in high availability (Option A), its MCP / tool VM, and the ClickHous
 can rebuild all of it **by hand**. Lab build: OpenProject #1055 (chat HA), #1065 (data lake), #1067 (monitoring),
 #1074 (guide), #1076 (hardening), #1079/#1080 (runbook tab, this repo).
 
+## New site? Use the generator
+
+**[Open the new-site setup generator](https://ymxplusb.github.io/open-webui-ha-guide/guide/openwebui-new-site-generator.html)**
+(`guide/openwebui-new-site-generator.html`, a single offline file). For a fresh site with Open WebUI on one VM and Ollama on
+another: type your names and addresses and it writes the certificates, nginx configs, Ollama settings, an SSH MCP tool server
+(read-only or read-write per machine), mcpo for other MCP servers, the per-machine prep scripts (Linux and Windows), the
+Open WebUI click-path and a verify script. Nothing leaves the browser; tokens are generated locally.
+
 ## Start here
 
 Open **`guide/openwebui-ha-install-guide.html`** in a browser (a single offline file).
