@@ -16,6 +16,9 @@ can rebuild all of it **by hand**. Lab build: OpenProject #1055 (chat HA), #1065
 another: type your names and addresses and it writes the certificates, nginx configs, Ollama settings, an SSH MCP tool server
 (read-only or read-write per machine), mcpo for other MCP servers, the per-machine prep scripts (Linux and Windows), the
 Open WebUI click-path and a verify script. Nothing leaves the browser; tokens are generated locally.
+Two more tabs: **Discover values** (read-only scripts for VM1, VM2 and each machine; paste their output and the form fills
+itself) and **Check listener** (where Open WebUI listens: Docker port mapping, container network/IP, sockets, and a health check
+on each path).
 
 ## Start here
 

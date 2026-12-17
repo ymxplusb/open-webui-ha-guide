@@ -15,6 +15,13 @@ header p{margin:0;color:var(--mute);max-width:980px}
 main{display:grid;grid-template-columns:minmax(380px,460px) 1fr;gap:22px;padding:22px 28px;align-items:start}
 @media (max-width:1100px){main{grid-template-columns:1fr}}
 #out{min-width:0}
+.tabs{display:flex;gap:4px;margin:0 0 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tab{border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:#eef1f4;padding:8px 14px;font-weight:600;margin-bottom:-1px}
+.tab.on{background:var(--bg);color:var(--acc);border-bottom:1px solid var(--bg)}
+#disc_res{list-style:none;padding:0;margin:10px 0 0;font-size:13.5px}
+#disc_res li{padding:5px 9px;border-radius:5px;margin-bottom:4px;background:#eef6ee;border:1px solid #b7dcbf}
+#disc_res li.note{background:#f0f4ff;border-color:#c8d6f7}
+#disc_res li.bad{background:#ffebe9;border-color:#f3b2ad}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
 #inputs{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
 @media (max-width:1100px){#inputs{position:static;max-height:none}}
@@ -162,6 +169,12 @@ table.ref th{background:#f3f5f8}
 </section>
 
 <section id="out">
+  <div class="tabs">
+    <button class="tab on" data-tab="setup">Setup steps</button>
+    <button class="tab" data-tab="discover">Discover values</button>
+    <button class="tab" data-tab="diag">Check listener</button>
+  </div>
+  <div id="pane-setup">
   <ul id="warn"></ul>
   <div class="panel" style="margin-bottom:16px">
     <h2 style="margin-top:0">What you are building</h2>
@@ -173,6 +186,20 @@ table.ref th{background:#f3f5f8}
     <ol class="toc" id="toc"></ol>
   </div>
   <div id="steps"></div>
+  </div>
+  <div id="pane-discover" hidden>
+    <div class="step">
+      <div class="hd"><h3>Fill the form from your machines</h3></div>
+      <p class="why">Run the read-only scripts below on VM1, VM2 and each machine the AI may reach. Each prints one line starting
+      <code>OWUI-DISCOVER</code>. Paste all the output here (extra lines are ignored) and press Apply: the form on the left is filled
+      and every setup step rewrites itself. Notes the scripts found (warnings, GPUs, ports in use) are listed under the button.</p>
+      <textarea id="disc_in" style="min-height:130px" placeholder="OWUI-DISCOVER {&quot;part&quot;:&quot;vm1&quot;, ...}"></textarea>
+      <div class="btns"><button class="pri" id="disc_apply">Apply to the form</button><button id="disc_clear">Clear</button></div>
+      <ul id="disc_res"></ul>
+    </div>
+    <div id="disc_scripts"></div>
+  </div>
+  <div id="pane-diag" hidden></div>
 </section>
 </main>
 
@@ -397,6 +424,211 @@ class Tools:
             await __event_emitter__({"type": "status", "data": {
                 "description": "%s: exit %s" % (host, reply.get("exit_code", "error")), "done": True}})
         return json.dumps(reply, indent=1)
+</script>
+<script type="text/plain" id="src_disc_vm1">
+#!/bin/bash
+# Discover VM1 values (Open WebUI host). Read-only. Run:  sudo bash discover-vm1.sh
+# Prints one line starting OWUI-DISCOVER: paste it into the generator's "Discover values" tab.
+set -u
+j() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | awk 'BEGIN{ORS=""} NR>1{print "\\n"} {print}'; }
+notes=()
+fqdn=$(hostname -f 2>/dev/null); [ -n "$fqdn" ] || fqdn=$(hostname)
+ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}')
+[ -n "$ip" ] || ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+case "$fqdn" in *.*) ;; *) notes+=("hostname -f has no domain ($fqdn): type the FQDN users will browse to");; esac
+
+mode=""; name=""; port=""; bind=""
+if command -v docker >/dev/null 2>&1; then
+  line=$(docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | awk 'tolower($2) ~ /open-webui/ {print; exit}')
+  if [ -n "$line" ]; then
+    mode=docker; name=${line%% *}
+    pub=$(docker port "$name" 8080/tcp 2>/dev/null | head -1)          # e.g. 0.0.0.0:3000  or  127.0.0.1:8080
+    if [ -n "$pub" ]; then port=${pub##*:}; bind=${pub%:*}
+    elif [ "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$name" 2>/dev/null)" = host ]; then
+      # host networking: the app's own HOST/PORT are the host socket
+      port=$(docker exec "$name" printenv PORT 2>/dev/null); port=${port:-8080}
+      bind=$(ss -ltnH 2>/dev/null | awk -v p=":$port" '$4 ~ p"$" {sub(p"$","",$4); print $4; exit}')
+      notes+=("container $name uses host networking: it listens on ${bind:-?}:$port directly (no docker port mapping)")
+    else notes+=("container $name publishes no host port for 8080 (no -p): nginx cannot reach it; check the Check listener tab"); fi
+  elif ! docker ps >/dev/null 2>&1; then notes+=("docker is installed but not readable: run with sudo"); fi
+fi
+if [ -z "$mode" ]; then
+  unit=$(systemctl list-units --type=service --all --no-legend --plain 2>/dev/null | awk '{print $1}' | grep -i -m1 -E 'open-?webui')
+  if [ -n "$unit" ]; then
+    mode=systemd; name=${unit%.service}
+    pid=$(systemctl show -p MainPID --value "$unit" 2>/dev/null)
+    sock=$(ss -ltnpH 2>/dev/null | grep "pid=$pid," | awk '{print $4}' | head -1)
+    port=${sock##*:}; bind=${sock%:*}
+  fi
+fi
+[ -n "$mode" ] || notes+=("no running Open WebUI container or service found")
+case "$bind" in 0.0.0.0|\[::\]|"*"|::) notes+=("Open WebUI is published on ALL addresses ($bind:$port): bind it to 127.0.0.1 (setup step 8)");; esac
+subnet=$(ip -4 -o addr show scope global 2>/dev/null | awk -v a="$ip" '{split($4,p,"/"); if (p[1]==a) print $4}')
+[ -n "$subnet" ] && notes+=("VM1 is on $subnet; to limit who reaches the UI, put your user networks in the CIDR field")
+
+n=""; for x in "${notes[@]}"; do n="$n${n:+,}\"$(j "$x")\""; done
+printf 'OWUI-DISCOVER {"part":"vm1","vm1_fqdn":"%s","vm1_ip":"%s","owui_mode":"%s","owui_name":"%s","owui_port":"%s","notes":[%s]}\n' \
+  "$(j "$fqdn")" "$(j "$ip")" "$(j "$mode")" "$(j "$name")" "$(j "$port")" "$n"
+</script>
+<script type="text/plain" id="src_disc_vm2">
+#!/bin/bash
+# Discover VM2 values (Ollama + tools host). Read-only. Run:  sudo bash discover-vm2.sh
+# Prints one line starting OWUI-DISCOVER: paste it into the generator's "Discover values" tab.
+set -u
+j() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | awk 'BEGIN{ORS=""} NR>1{print "\\n"} {print}'; }
+notes=()
+fqdn=$(hostname -f 2>/dev/null); [ -n "$fqdn" ] || fqdn=$(hostname)
+ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}')
+[ -n "$ip" ] || ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+domain=$(hostname -d 2>/dev/null)
+case "$fqdn" in *.*) ;; *) notes+=("hostname -f has no domain ($fqdn): type VM2's FQDN");; esac
+
+models=""; embed=""
+if command -v ollama >/dev/null 2>&1; then
+  models=$(ollama list 2>/dev/null | awk 'NR>1 && $1!="" {print $1}')
+  embed=$(printf '%s\n' "$models" | grep -i -m1 -E 'embed|bge|minilm|e5' || true)
+  [ -n "$models" ] || notes+=("ollama answers but has no models yet: list the ones to pull")
+else notes+=("ollama command not found on this host"); fi
+envs=$(systemctl show ollama -p Environment --value 2>/dev/null | tr ' ' '\n')
+val() { printf '%s\n' "$envs" | awk -F= -v k="$1" '$1==k {sub(/^[^=]*=/, ""); print; exit}'; }
+ohost=$(val OLLAMA_HOST); ctx=$(val OLLAMA_CONTEXT_LENGTH); keep=$(val OLLAMA_KEEP_ALIVE)
+lsock=$(ss -ltnH 2>/dev/null | awk '{print $4}' | grep -E ':11434$' | head -1)
+local_only=false; case "$lsock" in 127.0.0.1:*|\[::1\]:*) local_only=true;; esac
+[ -n "$lsock" ] && notes+=("Ollama listens on $lsock${ohost:+ (OLLAMA_HOST=$ohost)}")
+if [ "$local_only" = false ] && [ -n "$lsock" ]; then
+  peers=$(ss -tnH state established '( sport = :11434 )' 2>/dev/null | awk '{print $4}' | sed 's/:[0-9]*$//' | sort -u | grep -v -E '^(127\.|\[::1\])' | tr '\n' ' ')
+  [ -n "$peers" ] && notes+=("other machines use Ollama directly right now: $peers- keep 'Ollama on 127.0.0.1 only' unticked or move them to the tools endpoint")
+fi
+port=""; for p in 8443 9443 10443 18443; do ss -ltnH "( sport = :$p )" 2>/dev/null | grep -q . || { port=$p; break; }; done
+[ "$port" = 8443 ] || notes+=("port 8443 is taken here; suggested $port for the tools endpoint")
+if command -v nvidia-smi >/dev/null 2>&1; then
+  gpus=$(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader 2>/dev/null | paste -sd ';' -)
+  [ -n "$gpus" ] && notes+=("GPUs: $gpus")
+fi
+notes+=("RAM: $(free -g | awk '/^Mem:/{print $2}') GB, CPUs: $(nproc)")
+
+n=""; for x in "${notes[@]}"; do n="$n${n:+,}\"$(j "$x")\""; done
+printf 'OWUI-DISCOVER {"part":"vm2","vm2_fqdn":"%s","vm2_ip":"%s","site_name":"%s","vm2_port":"%s","models":"%s","embed_model":"%s","ctx":"%s","keepalive":"%s","ollama_local":%s,"notes":[%s]}\n' \
+  "$(j "$fqdn")" "$(j "$ip")" "$(j "$domain")" "$port" "$(j "$models")" "$(j "$embed")" "$(j "$ctx")" "$(j "$keep")" \
+  "$( [ -n "$lsock" ] && [ "$local_only" = false ] && [ -n "${peers:-}" ] && echo false || echo true )" "$n"
+</script>
+<script type="text/plain" id="src_disc_linux">
+#!/bin/bash
+# Discover a Linux machine the AI may SSH into. Read-only. Run on that machine:  sudo bash discover-machine.sh
+# Prints one line starting OWUI-DISCOVER: paste it into the generator's "Discover values" tab.
+set -u
+j() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | awk 'BEGIN{ORS=""} NR>1{print "\\n"} {print}'; }
+VM2=@@VM2_IP@@
+notes=()
+name=$(hostname -s | tr 'A-Z' 'a-z' | tr -c 'a-z0-9-\n' '-' | sed 's/^-*//; s/-*$//' | cut -c1-40)
+# the address this machine uses toward VM2 = the address VM2 will connect to (unless NAT is in between)
+addr=$(ip -4 route get "$VM2" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}')
+[ -n "$addr" ] || addr=$(hostname -I 2>/dev/null | awk '{print $1}')
+port=$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}')
+if [ -z "$port" ]; then
+  port=$(ss -ltnpH 2>/dev/null | grep -E '"sshd' | awk '{print $4}' | sed 's/.*://' | head -1)
+  [ -n "$port" ] || { port=22; notes+=("no sshd found listening: install openssh-server"); }
+fi
+allow=$(sshd -T 2>/dev/null | grep -iE '^(allowusers|allowgroups) ' | tr '\n' ';')
+[ -n "$allow" ] && notes+=("sshd restricts logins ($allow): the prep script will warn; add the tool account")
+. /etc/os-release 2>/dev/null; notes+=("${PRETTY_NAME:-unknown OS}, sudo: $(command -v sudo >/dev/null && echo yes || echo MISSING)")
+if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then notes+=("ufw is active: the prep script adds the rule for VM2"); fi
+
+n=""; for x in "${notes[@]}"; do n="$n${n:+,}\"$(j "$x")\""; done
+printf 'OWUI-DISCOVER {"part":"host","name":"%s","address":"%s","port":"%s","os":"linux","notes":[%s]}\n' "$(j "$name")" "$(j "$addr")" "$port" "$n"
+</script>
+<script type="text/plain" id="src_disc_win">
+# Discover a Windows machine the AI may SSH into. Read-only. Run on that machine in PowerShell (as Administrator for full detail):
+#   .\discover-machine.ps1
+# Prints one line starting OWUI-DISCOVER: paste it into the generator's "Discover values" tab.
+$VM2 = '@@VM2_IP@@'
+$notes = New-Object System.Collections.Generic.List[string]
+$name = (($env:COMPUTERNAME).ToLower() -replace '[^a-z0-9-]', '-').Trim('-')
+if ($name.Length -gt 40) { $name = $name.Substring(0, 40) }
+$addr = $null
+try { $addr = (Find-NetRoute -RemoteIPAddress $VM2 -ErrorAction Stop | Where-Object { $_.IPAddress } | Select-Object -First 1).IPAddress } catch { }
+if (-not $addr) { $addr = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress }
+$port = 22
+$cfg = Join-Path $env:ProgramData 'ssh\sshd_config'
+if (Test-Path $cfg) {
+  $p = Select-String -Path $cfg -Pattern '^\s*Port\s+(\d+)' | Select-Object -First 1
+  if ($p) { $port = [int]$p.Matches[0].Groups[1].Value }
+}
+$svc = Get-Service sshd -ErrorAction SilentlyContinue
+if (-not $svc) { $notes.Add('OpenSSH Server is not installed: the prep script installs it') }
+elseif ($svc.Status -ne 'Running') { $notes.Add('OpenSSH Server is installed but ' + $svc.Status + ': the prep script starts it') }
+$os = (Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue).Caption
+$notes.Add([string]$os)
+$o = [ordered]@{ part = 'host'; name = $name; address = [string]$addr; port = [string]$port; os = 'windows'; notes = @($notes) }
+'OWUI-DISCOVER ' + ($o | ConvertTo-Json -Compress -Depth 3)
+</script>
+<script type="text/plain" id="src_diag_docker">
+# Where does Open WebUI listen? (VM1, Docker). Read-only. Run as root or a docker-group user.
+C=@@NAME@@        # container name
+HP=@@PORT@@       # host port nginx proxies to
+
+echo "### 1. container, image, published ports, networks"
+docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}\t{{.Networks}}'
+docker port "$C"
+#   127.0.0.1:$HP->8080/tcp  = only nginx on this host can reach it (wanted)
+#   0.0.0.0:$HP->8080/tcp    = every address on this host: users can bypass nginx
+
+echo "### 2. container network(s), IP, gateway, port bindings"
+docker inspect "$C" --format '{{range $n,$c := .NetworkSettings.Networks}}{{$n}}  ip={{$c.IPAddress}}  gw={{$c.Gateway}}{{"\n"}}{{end}}'
+docker inspect "$C" --format 'bindings: {{json .HostConfig.PortBindings}}   network mode: {{.HostConfig.NetworkMode}}'
+docker network ls
+[ "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$C")" = host ] && echo "NOTE: host networking - the container has no own IP; it listens directly on the host (section 3), and section 4 shows ALL host sockets."
+for n in $(docker inspect "$C" --format '{{range $n,$c := .NetworkSettings.Networks}}{{$n}} {{end}}'); do
+  echo "-- containers on $n"; docker network inspect "$n" --format '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{"\n"}}{{end}}'
+done
+
+echo "### 3. listening sockets on the host"
+sudo ss -ltnp | grep -E "docker-proxy|:$HP |:443 |:80 "
+
+echo "### 4. listening sockets inside the container (expect 8080)"
+docker exec "$C" python3 -c "
+for f in ('/proc/net/tcp','/proc/net/tcp6'):
+    for l in open(f).readlines()[1:]:
+        p=l.split()
+        if p[3]=='0A':
+            a,port=p[1].split(':')
+            ip='all addresses' if set(a)=={'0'} else ('.'.join(str(int(a[i:i+2],16)) for i in (6,4,2,0)) if len(a)==8 else a)
+            print('tcp6' if f.endswith('6') else 'tcp ', ip, int(port,16))"
+
+echo "### 5. does it answer on each path (200 = yes)"
+CIP=$(docker inspect "$C" --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -1)
+curl -s -o /dev/null -w "host port 127.0.0.1:$HP     %{http_code}\n" "http://127.0.0.1:$HP/health"
+[ -n "$CIP" ] && curl -s -o /dev/null -w "container IP $CIP:8080  %{http_code}\n" "http://$CIP:8080/health"
+docker exec "$C" python3 -c "
+import urllib.request, urllib.error
+try: c = urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=5).status
+except urllib.error.HTTPError as e: c = e.code
+except Exception: c = '000'
+print('inside the container      ', c)"
+curl -s -o /dev/null -w "through nginx (HTTPS)      %{http_code}\n" https://@@FQDN@@/health
+grep -h proxy_pass /etc/nginx/sites-enabled/* 2>/dev/null | sort -u     # nginx should point at 127.0.0.1:$HP
+</script>
+<script type="text/plain" id="src_diag_systemd">
+# Where does Open WebUI listen? (VM1, pip / systemd). Read-only.
+U=@@NAME@@        # systemd unit name
+HP=@@PORT@@       # port nginx proxies to
+
+echo "### 1. service state and command line"
+systemctl --no-pager status "$U" | head -12
+systemctl show "$U" -p ExecStart --value | head -c 400; echo
+systemctl show "$U" -p Environment --value | tr ' ' '\n' | grep -E '^(HOST|PORT|WEBUI_URL|SSL_CERT_FILE|REQUESTS_CA_BUNDLE)='
+
+echo "### 2. listening sockets of the service (want 127.0.0.1:$HP, not 0.0.0.0)"
+PID=$(systemctl show "$U" -p MainPID --value)
+sudo ss -ltnp | grep -E "pid=$PID,|:$HP "
+
+echo "### 3. does it answer (200 = yes)"
+curl -s -o /dev/null -w "local 127.0.0.1:$HP  %{http_code}\n" "http://127.0.0.1:$HP/health"
+curl -s -o /dev/null -w "through nginx      %{http_code}\n" https://@@FQDN@@/health
+grep -h proxy_pass /etc/nginx/sites-enabled/* 2>/dev/null | sort -u     # nginx should point at 127.0.0.1:$HP
+
+echo "### 4. recent log lines"
+sudo journalctl -u "$U" -n 30 --no-pager
 </script>
 <script>
 "use strict";
@@ -1154,10 +1386,103 @@ function render() {
 
   $("steps").innerHTML = steps.map(s => s.html).join("");
   $("toc").innerHTML = steps.map(s => `<li><a href="#${s.id}">${esc(s.title)}</a></li>`).join("");
+  $("disc_scripts").innerHTML = discHtml();
+  $("pane-diag").innerHTML = diagHtml();
+}
+
+// ---------------------------------------------------------------- tabs: discover + check listener
+function raw(id) { return $(id).textContent.replace(/^\n/, ""); }
+function fillPh(t, m) { return t.replace(/@@([A-Z0-9_]+)@@/g, (x, k) => (k in m ? String(m[k]) : x)); }
+
+function discHtml() {
+  const vm2 = isIP(S.vm2_ip) ? S.vm2_ip : "";
+  const out = [];
+  out.push(step("d-vm1", 1, "vm1", "VM1 — the Open WebUI host",
+    `<p class="why">Finds the FQDN and IP, whether Open WebUI runs in Docker or as a systemd service, the container/unit name and the port nginx must proxy to. Warns if it is open on all addresses.</p>` +
+    fileBlock("discover-vm1.sh", raw("src_disc_vm1")) +
+    `<div class="note">Run: <code>sudo bash discover-vm1.sh</code></div>`).html);
+  out.push(step("d-vm2", 2, "vm2", "VM2 — the Ollama host",
+    `<p class="why">Finds the FQDN and IP, the models already pulled, the embedding model, Ollama's context/keep-alive settings, whether other machines use Ollama directly, a free port for the tools endpoint, and the GPUs.</p>` +
+    fileBlock("discover-vm2.sh", raw("src_disc_vm2")) +
+    `<div class="note">Run: <code>sudo bash discover-vm2.sh</code>. Apply its line <b>before</b> running the machine scripts: they need VM2's IP (now: <code>${esc(vm2 || "not set")}</code>).</div>`).html);
+  out.push(step("d-lin", 3, "tgt", "Each Linux machine the AI may reach",
+    `<p class="why">Finds a short name, the address it uses toward VM2, the SSH port, and anything that would block the tool account (AllowUsers/AllowGroups, no sudo, ufw).</p>` +
+    fileBlock("discover-machine.sh", fillPh(raw("src_disc_linux"), {VM2_IP: vm2 || "VM2_IP_NOT_SET"})) +
+    `<div class="note">Run on each machine: <code>sudo bash discover-machine.sh</code>. New machines are added as <b>ro</b>: switch to <b>rw</b> where the AI must change things.</div>`).html);
+  out.push(step("d-win", 4, "tgt", "Each Windows machine the AI may reach",
+    fileBlock("discover-machine.ps1", fillPh(raw("src_disc_win"), {VM2_IP: vm2 || "VM2_IP_NOT_SET"})) +
+    `<div class="note">Run in PowerShell as Administrator: <code>powershell -ExecutionPolicy Bypass -File .\\discover-machine.ps1</code></div>`).html);
+  return out.join("");
+}
+
+function diagHtml() {
+  const docker = S.owui_mode === "docker";
+  const m = {NAME: S.owui_name, PORT: S.owui_port, FQDN: S.vm1_fqdn};
+  const body = `<p class="why">Read-only. Shows ${docker ? "the container's published ports, its Docker network and IP, the sockets on the host and inside the container," : "the service's command line and sockets,"} and whether Open WebUI answers on each path. Filled from the form: ${docker ? "container" : "unit"} <code>${esc(S.owui_name)}</code>, port <code>${esc(S.owui_port)}</code>, <code>https://${esc(S.vm1_fqdn)}</code>. (Switch "How Open WebUI runs" on the left for the ${docker ? "pip/systemd" : "Docker"} version.)</p>` +
+    fileBlock(docker ? "check-listener-docker.sh" : "check-listener-systemd.sh", fillPh(raw(docker ? "src_diag_docker" : "src_diag_systemd"), m)) +
+    `<table class="ref" style="margin-top:10px"><tr><th>You see</th><th>Meaning / fix</th></tr>
+    ${docker ? `<tr><td><code>127.0.0.1:${esc(S.owui_port)}-&gt;8080/tcp</code></td><td>Good: only nginx on VM1 can reach Open WebUI.</td></tr>
+    <tr><td><code>0.0.0.0:…-&gt;8080/tcp</code> or <code>:::…</code></td><td>Open on every address: users can bypass nginx. Publish as <code>127.0.0.1:${esc(S.owui_port)}:8080</code> (setup step 8) and recreate the container.</td></tr>
+    <tr><td>network mode <code>host</code></td><td>No port mapping: the app's own <code>HOST</code>/<code>PORT</code> decide. Set <code>HOST=127.0.0.1</code> (and <code>PORT=${esc(S.owui_port)}</code>) in the container's environment.</td></tr>
+    <tr><td>section 4: <code>all addresses 8080</code></td><td>Normal inside a bridge-network container: the mapping in section 1 decides who can reach it.</td></tr>
+    <tr><td>inside <code>200</code>, host port <code>000</code></td><td>The port mapping is missing or uses another port: compare section 1 with the form's port.</td></tr>` :
+    `<tr><td><code>127.0.0.1:${esc(S.owui_port)}</code></td><td>Good: only nginx on VM1 can reach Open WebUI.</td></tr>
+    <tr><td><code>0.0.0.0:${esc(S.owui_port)}</code></td><td>Open on every address: start it with <code>--host 127.0.0.1</code> (or <code>HOST=127.0.0.1</code>).</td></tr>`}
+    <tr><td>local <code>200</code>, nginx <code>502</code></td><td>nginx proxies to the wrong port: its <code>proxy_pass</code> (last line of the output) must be <code>127.0.0.1:${esc(S.owui_port)}</code>.</td></tr>
+    <tr><td>nginx <code>000</code></td><td>The name does not resolve on VM1, the certificate is not trusted there, or nginx is not running: <code>curl -v https://${esc(S.vm1_fqdn)}/health</code> shows which.</td></tr></table>`;
+  return step("c-1", 1, "vm1", "Where does Open WebUI listen?", body).html;
+}
+
+function applyDiscovery() {
+  const res = [];
+  let hostsTouched = false;
+  const exampleHosts = JSON.stringify(EXAMPLE.hosts);
+  const set = (k, v, label, show) => {
+    if (v === undefined || v === null || v === "") return;
+    S[k] = v; res.push(["", label + ": " + (show !== undefined ? show : v)]);
+  };
+  for (const l of $("disc_in").value.split(/\r?\n/)) {
+    const m = l.match(/OWUI-DISCOVER (\{.*\})\s*$/);
+    if (!m) continue;
+    let d;
+    try { d = JSON.parse(m[1]); } catch (e) { res.push(["bad", "Could not read a line (" + e.message + "): " + l.slice(0, 80)]); continue; }
+    if (d.part === "vm1") {
+      set("vm1_fqdn", d.vm1_fqdn, "VM1 FQDN"); set("vm1_ip", d.vm1_ip, "VM1 IP");
+      set("owui_mode", d.owui_mode, "Open WebUI runs as"); set("owui_name", d.owui_name, "Container / unit");
+      if (+d.owui_port) set("owui_port", +d.owui_port, "Open WebUI port");
+    } else if (d.part === "vm2") {
+      set("vm2_fqdn", d.vm2_fqdn, "VM2 FQDN"); set("vm2_ip", d.vm2_ip, "VM2 IP");
+      set("site_name", d.site_name, "Site name");
+      if (+d.vm2_port) set("vm2_port", +d.vm2_port, "Tools endpoint port");
+      set("models", d.models, "Models already on VM2", (d.models || "").split("\n").join(", "));
+      set("embed_model", d.embed_model, "Embedding model");
+      if (+d.ctx) set("ctx", +d.ctx, "Context length");
+      set("keepalive", d.keepalive, "Keep alive");
+      if (typeof d.ollama_local === "boolean") set("ollama_local", d.ollama_local, "Ollama on 127.0.0.1 only", d.ollama_local ? "yes" : "no (other machines use it directly)");
+    } else if (d.part === "host") {
+      if (!okName(d.name || "")) { res.push(["bad", "Machine name '" + d.name + "' is not usable: fix it in the table."]); }
+      if (!hostsTouched && JSON.stringify(S.hosts) === exampleHosts) { S.hosts = []; res.push(["", "Removed the example machines"]); }
+      hostsTouched = true;
+      const h = S.hosts.find(x => x.name === d.name);
+      if (h) { h.address = d.address; h.port = +d.port || 22; h.os = d.os; res.push(["", "Machine " + d.name + " updated: " + d.address + ":" + h.port + " " + d.os + " (mode kept: " + h.mode + ")"]); }
+      else { S.hosts.push({name: d.name, address: d.address, port: +d.port || 22, os: d.os, mode: "ro"}); res.push(["", "Machine " + d.name + " added: " + d.address + ":" + (+d.port || 22) + " " + d.os + ", mode ro"]); }
+    } else { res.push(["bad", "Unknown part '" + d.part + "'"]); continue; }
+    (d.notes || []).forEach(n => res.push(["note", (d.part === "host" ? d.name : d.part.toUpperCase()) + ": " + n]));
+  }
+  if (!res.length) res.push(["bad", "No OWUI-DISCOVER lines found in the pasted text."]);
+  toForm(); render();
+  $("disc_res").innerHTML = res.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join("");
+}
+
+function showTab(t) {
+  ["setup", "discover", "diag"].forEach(x => { $("pane-" + x).hidden = x !== t; });
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  localStorage.setItem(KEY + "-tab", t);
 }
 
 // ---------------------------------------------------------------- events
 document.addEventListener("click", e => {
+  if (e.target.dataset.tab) { showTab(e.target.dataset.tab); return; }
   const c = e.target.dataset.copy, d = e.target.dataset.dl;
   if (c !== undefined) { navigator.clipboard.writeText(FILES[c]).then(() => { e.target.textContent = "copied"; setTimeout(() => e.target.textContent = "copy", 1200); }); }
   if (d !== undefined) {
@@ -1178,7 +1503,10 @@ $("importb").onclick = () => $("importf").click();
 $("importf").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { S = JSON.parse(t); load_fill(); toForm(); render(); } catch (x) { alert("Not a settings file: " + x.message); } }); };
 function load_fill() { for (const k in EXAMPLE) if (S[k] === undefined) S[k] = JSON.parse(JSON.stringify(EXAMPLE[k])); if (!S.tok_ssh) S.tok_ssh = token(); if (!S.tok_mcpo) S.tok_mcpo = token(); }
 
+$("disc_apply").onclick = applyDiscovery;
+$("disc_clear").onclick = () => { $("disc_in").value = ""; $("disc_res").innerHTML = ""; };
 load(); toForm(); render();
+showTab(localStorage.getItem(KEY + "-tab") || "setup");
 </script>
 </body>
 </html>
