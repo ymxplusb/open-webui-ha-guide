@@ -883,6 +883,7 @@ cat > /usr/local/sbin/ssh-mcp-pin <<'EOF'
 #!/bin/bash
 # usage: ssh-mcp-pin <name>   -- shows the fingerprints; compare with what the prep script printed on that machine
 set -euo pipefail
+umask 022
 n="\${1:?usage: ssh-mcp-pin <name>}"
 a=$(jq -r --arg n "$n" '.hosts[$n].address // empty' /etc/ssh-mcp/config.json); p=$(jq -r --arg n "$n" '.hosts[$n].port // 22' /etc/ssh-mcp/config.json)
 [ -n "$a" ] || { echo "no machine called $n"; exit 1; }
@@ -891,10 +892,14 @@ t=$(mktemp); ssh-keyscan -T 8 -p "$p" "$a" 2>/dev/null | grep -v '^#' > "$t" || 
 ssh-keygen -lf "$t"
 read -r -p "Do these match the fingerprints printed on $n? [y/N] " ok
 if [ "$ok" = y ]; then
-  ssh-keygen -R "[$a]:$p" -f /etc/ssh-mcp/known_hosts >/dev/null 2>&1 || true; ssh-keygen -R "$a" -f /etc/ssh-mcp/known_hosts >/dev/null 2>&1 || true
-  cat "$t" >> /etc/ssh-mcp/known_hosts; echo "pinned $n"
+  # Edit a copy, then write it back INTO the same file: ssh-keygen -R would replace the file as root:root
+  # (the ssh-mcp user can then not read it) and the running service keeps its bind mount on the old file.
+  w=$(mktemp); cat /etc/ssh-mcp/known_hosts > "$w"
+  ssh-keygen -R "[$a]:$p" -f "$w" >/dev/null 2>&1 || true; ssh-keygen -R "$a" -f "$w" >/dev/null 2>&1 || true
+  cat "$t" >> "$w"; cat "$w" > /etc/ssh-mcp/known_hosts; rm -f "$w" "$w.old"
+  chown ssh-mcp:ssh-mcp /etc/ssh-mcp/known_hosts; chmod 640 /etc/ssh-mcp/known_hosts; echo "pinned $n"
 else echo "not pinned"; fi
-rm -f "$t" /etc/ssh-mcp/known_hosts.old
+rm -f "$t"
 EOF
 # Helper: call the server locally (list_hosts, then 'hostname' on every machine)
 cat > /usr/local/sbin/ssh-mcp-test <<'EOF'
