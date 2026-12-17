@@ -734,6 +734,7 @@ function genTLS() {
 # Run ONCE on VM2 as root. Makes a private CA and the two server certificates (VM1 web UI, VM2 tools endpoint).
 # Keep /root/site-ca/ca.key offline afterwards (copy it to safe storage, then remove it from VM2).
 set -euo pipefail
+umask 022                # STIG/CIS hosts set root's umask to 077; without this the service accounts cannot read what we install
 D=/root/site-ca; install -d -m 700 "$D"; cd "$D"
 if [ ! -f ca.key ]; then
   openssl genrsa -out ca.key 4096
@@ -763,17 +764,18 @@ echo "Import $D/ca.crt into your workstations' trust store so browsers accept ht
 `;
 }
 function genTLSExisting() {
-  return `# On VM2 (root): put your CA-issued certificate for ${S.vm2_fqdn} and the CA certificate in place.
+  return `# STIG/CIS hosts: root's umask is 077, so run   umask 022   first in this shell.
+# On VM2 (root): put your CA-issued certificate for ${S.vm2_fqdn} and the CA certificate in place.
 install -d -m 755 /etc/nginx/ssl
 install -m 644 /path/to/${S.vm2_fqdn}.crt /etc/nginx/ssl/${S.vm2_fqdn}.crt      # include intermediates (leaf first)
 install -m 600 /path/to/${S.vm2_fqdn}.key /etc/nginx/ssl/${S.vm2_fqdn}.key
-install -m 644 /path/to/your-root-ca.crt /usr/local/share/ca-certificates/site-ca.crt && update-ca-certificates
+install -m 644 /path/to/your-root-ca.crt /usr/local/share/ca-certificates/site-ca.crt && (umask 022; update-ca-certificates)
 
 # On VM1 (root): the same for ${S.vm1_fqdn}
 install -d -m 755 /etc/nginx/ssl
 install -m 644 /path/to/${S.vm1_fqdn}.crt /etc/nginx/ssl/${S.vm1_fqdn}.crt
 install -m 600 /path/to/${S.vm1_fqdn}.key /etc/nginx/ssl/${S.vm1_fqdn}.key
-install -m 644 /path/to/your-root-ca.crt /usr/local/share/ca-certificates/site-ca.crt && update-ca-certificates
+install -m 644 /path/to/your-root-ca.crt /usr/local/share/ca-certificates/site-ca.crt && (umask 022; update-ca-certificates)
 
 # The certificates need these names:  VM1  DNS:${S.vm1_fqdn}${S.vm1_alt ? ", " + S.vm1_alt : ""}, IP:${S.vm1_ip}
 #                                     VM2  DNS:${S.vm2_fqdn}, IP:${S.vm2_ip}
@@ -785,6 +787,7 @@ function genOllama() {
   return `#!/bin/bash
 # Run on VM2 as root. Ollama settings + model downloads.
 set -euo pipefail
+umask 022                # STIG/CIS hosts set root's umask to 077; without this the service accounts cannot read what we install
 install -d /etc/systemd/system/ollama.service.d
 cat > /etc/systemd/system/ollama.service.d/override.conf <<'EOF'
 [Service]
@@ -817,6 +820,7 @@ function genSshMcp() {
 # Run on VM2 as root. Installs the SSH tool server (MCP, Streamable HTTP) on 127.0.0.1:8765.
 # Re-running is safe: keys that exist are kept, files are rewritten.
 set -euo pipefail
+umask 022                # STIG/CIS hosts set root's umask to 077; without this the service accounts cannot read what we install
 apt-get update -qq && apt-get install -y -qq python3-venv openssh-client curl jq >/dev/null
 id ssh-mcp >/dev/null 2>&1 || useradd --system --home-dir /var/lib/ssh-mcp --shell /usr/sbin/nologin ssh-mcp
 install -d -m 755 /opt/ssh-mcp
@@ -827,12 +831,14 @@ install -d -m 750 -o ssh-mcp -g ssh-mcp /etc/ssh-mcp/keys /var/log/ssh-mcp
 [ -x /opt/ssh-mcp/venv/bin/python ] || python3 -m venv /opt/ssh-mcp/venv
 /opt/ssh-mcp/venv/bin/pip install -q --upgrade pip
 /opt/ssh-mcp/venv/bin/pip install -q ${sq(MCP_PIN)}
+chmod -R u=rwX,go=rX /opt/ssh-mcp   # also repairs an earlier run made under umask 077
 # Offline site: on a connected Linux box with the same Python, run
 #   pip download ${MCP_PIN} -d wheels   then copy wheels/ here and use
 #   /opt/ssh-mcp/venv/bin/pip install --no-index --find-links wheels ${MCP_PIN}
 
 cat > /opt/ssh-mcp/server.py <<'PYEOF'
 ${server}PYEOF
+chmod 644 /opt/ssh-mcp/server.py
 
 cat > /etc/ssh-mcp/config.json <<'JSONEOF'
 ${hostsConfig()}
@@ -1029,12 +1035,14 @@ function genMcpo() {
   return `#!/bin/bash
 # Run on VM2 as root. mcpo turns each stdio MCP server into an OpenAPI tool server on 127.0.0.1:8790/<name>.
 set -euo pipefail
+umask 022                # STIG/CIS hosts set root's umask to 077; without this the service accounts cannot read what we install
 apt-get update -qq && apt-get install -y -qq python3-venv curl >/dev/null
 id mcpo >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/mcpo --shell /usr/sbin/nologin mcpo
 install -d -m 755 /opt/mcpo /etc/mcpo
 [ -x /opt/mcpo/venv/bin/python ] || python3 -m venv /opt/mcpo/venv
 /opt/mcpo/venv/bin/pip install -q --upgrade pip
 /opt/mcpo/venv/bin/pip install -q ${sq(MCPO_PIN)}
+chmod -R u=rwX,go=rX /opt/mcpo   # also repairs an earlier run made under umask 077
 ${needs.has("uvx") ? `# 'uvx' servers need uv (installs into the mcpo user's home)
 sudo -u mcpo -H sh -c 'curl -LsSf https://astral.sh/uv/install.sh | sh'
 ln -sf /var/lib/mcpo/.local/bin/uvx /usr/local/bin/uvx; ln -sf /var/lib/mcpo/.local/bin/uv /usr/local/bin/uv
@@ -1106,6 +1114,7 @@ function genNginxVM2() {
   return `#!/bin/bash
 # Run on VM2 as root. One HTTPS endpoint for Open WebUI: ${sc()}
 set -euo pipefail
+umask 022                # STIG/CIS hosts set root's umask to 077; without this the service accounts cannot read what we install
 apt-get update -qq && apt-get install -y -qq nginx >/dev/null
 install -d -m 750 -o root -g www-data /etc/nginx/owui-tools
 # Token files: one line each, "Bearer <token>" 1;   (root:www-data 0640)
@@ -1187,6 +1196,7 @@ shred -u /tmp/vm1.key
   return `#!/bin/bash
 # Run on VM1 as root. HTTPS in front of Open WebUI (which listens on 127.0.0.1:${S.owui_port}).
 set -euo pipefail
+umask 022                # STIG/CIS hosts set root's umask to 077; without this the service accounts cannot read what we install
 apt-get update -qq && apt-get install -y -qq nginx >/dev/null
 ${tlsCopy}
 cat > /etc/nginx/sites-available/open-webui <<'EOF'
@@ -1235,6 +1245,7 @@ function genTrust() {
   const common = `#!/bin/bash
 # Run on VM1 as root. Open WebUI must trust your CA to call ${sc()}.
 set -euo pipefail
+umask 022                # STIG/CIS hosts set root's umask to 077; without this the service accounts cannot read what we install
 update-ca-certificates                                  # site-ca.crt was installed in the previous step
 install -d -m 755 /etc/open-webui
 cp /etc/ssl/certs/ca-certificates.crt /etc/open-webui/ca-bundle.crt   # public roots + your site CA
