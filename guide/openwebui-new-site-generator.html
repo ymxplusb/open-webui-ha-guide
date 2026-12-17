@@ -112,6 +112,12 @@ table.ref th{background:#f3f5f8}
     <div><label>VM2 tools HTTPS port</label><input type="number" id="vm2_port"></div>
     <div><label>Site name (used in the CA name)</label><input type="text" id="site_name"></div>
   </div>
+  <div class="row2">
+    <div><label>VM2 gets Python packages from</label>
+      <select id="pkg_src"><option value="internet">The internet (PyPI)</option><option value="proxy">The internet through a proxy</option><option value="mirror">An internal PyPI mirror (Nexus, Artifactory...)</option><option value="offline">Nowhere: I copy a wheels bundle in</option></select></div>
+    <div><label>Proxy URL or mirror index URL</label><input type="text" id="pkg_url" placeholder="http://proxy.example.lan:3128  or  https://nexus.example.lan/repository/pypi/simple"></div>
+  </div>
+  <div class="hint">Can VM2 reach PyPI? On VM2: <code>curl -sI https://files.pythonhosted.org | head -1</code>. No answer = pick proxy, mirror or offline.</div>
 
   <h2>2. Certificates</h2>
   <div class="radio">
@@ -643,10 +649,10 @@ const EXAMPLE = {
           {name: "win1", address: "10.0.0.23", port: 22, os: "windows", mode: "rw"}],
   exec_user: "mcp-exec", max_timeout: 120, approve: "confirm",
   mcpo: [{name: "time", command: "uvx", args: "mcp-server-time --local-timezone=UTC"}],
-  remote: [], tok_ssh: "", tok_mcpo: ""
+  remote: [], tok_ssh: "", tok_mcpo: "", pkg_src: "internet", pkg_url: ""
 };
 const SIMPLE = ["vm1_fqdn","vm1_ip","owui_port","owui_mode","owui_name","ui_cidrs","vm2_fqdn","vm2_ip","vm2_port","site_name","vm1_alt",
-  "models","embed_model","ctx","keepalive","exec_user","max_timeout","tok_ssh","tok_mcpo"];
+  "models","embed_model","ctx","keepalive","exec_user","max_timeout","tok_ssh","tok_mcpo","pkg_src","pkg_url"];
 let S;
 
 function token() { const b = new Uint8Array(32); crypto.getRandomValues(b); return Array.from(b, x => x.toString(16).padStart(2, "0")).join(""); }
@@ -724,8 +730,70 @@ function validate() {
     if (!m.command) w.push(["bad", "mcpo server '" + m.name + "' has no command."]);
   });
   if (!S.hosts.length) w.push(["", "No machines listed: the SSH tool steps are skipped."]);
+  if ((S.pkg_src === "proxy" || S.pkg_src === "mirror") && !/^https?:\/\//.test(S.pkg_url)) w.push(["bad", "Give the " + S.pkg_src + " URL (http:// or https://)."]);
+  if (S.pkg_src !== "internet") {
+    S.mcpo.forEach(m => {
+      const a0 = (m.args || "").split(/\s+/).filter(Boolean)[0] || "";
+      if (m.command === "uvx" && a0.startsWith("-")) w.push(["", "mcpo server '" + m.name + "' uses uvx options; it will try to download at start. Write it as: uvx <package> <args>."]);
+      if (m.command === "npx" || m.command === "node") w.push(["", "mcpo server '" + m.name + "' uses " + m.command + ": it needs npm packages, which this page does not bundle. " + (S.pkg_src === "proxy" ? "npm uses the proxy from the environment only during install." : "Install it from your npm mirror, or drop it.")]);
+    });
+  }
+  if (S.pkg_src === "offline" || S.pkg_src === "mirror") w.push(["", "Ollama models: 'ollama pull' needs registry.ollama.ai. With no internet, copy /usr/share/ollama/.ollama/models (or ~/.ollama/models) from a connected Ollama with the same models, then restart ollama."]);
   if (S.approve === "direct" && S.hosts.some(h => h.mode === "rw")) w.push(["", "Direct MCP with rw machines: the model can run root/admin commands with no prompt. Prefer 'Ask me every time'."]);
   return w;
+}
+
+// ---- package source (internet / proxy / mirror / offline) ----
+function aptNeed(pkgs) {   // install only what is missing: an offline or mirror-only VM2 may already have them
+  return `need=""; for p in ${pkgs}; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done
+[ -z "$need" ] || { apt-get update -qq && apt-get install -y -qq $need >/dev/null; }`;
+}
+function pkgEnv() {
+  const u = S.pkg_url;
+  if (S.pkg_src === "proxy") return `# Downloads go through your proxy. pip uses the system CA store (it has your site CA) instead of its own.
+export http_proxy=${sq(u)} https_proxy=${sq(u)} HTTP_PROXY=${sq(u)} HTTPS_PROXY=${sq(u)} no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost
+export PIP_CERT=/etc/ssl/certs/ca-certificates.crt
+`;
+  if (S.pkg_src === "mirror") return `# Python packages come from your internal mirror. pip uses the system CA store (it has your site CA) instead of its own.
+export PIP_INDEX_URL=${sq(u)} PIP_CERT=/etc/ssl/certs/ca-certificates.crt
+`;
+  if (S.pkg_src === "offline") return `# No internet: Python packages come from the wheels/ folder made by 00-download-wheels.sh (put it next to this script).
+WHEELS="\${WHEELS:-$(dirname "$(readlink -f "$0")")/wheels}"
+[ -d "$WHEELS" ] || { echo "No wheels folder at $WHEELS: run 00-download-wheels.sh on a connected machine and copy wheels/ here"; exit 1; }
+export PIP_NO_INDEX=1 PIP_FIND_LINKS="$WHEELS"
+`;
+  return "";
+}
+// mcpo servers: with no direct internet, 'uvx <pkg>' would download at every start, so install <pkg> into the mcpo venv instead
+function mcpoPlan() {
+  const direct = S.pkg_src === "internet";
+  const pip = [], servers = [];
+  S.mcpo.forEach(m => {
+    const a = (m.args || "").split(/\s+/).filter(Boolean);
+    if (!direct && m.command === "uvx" && a.length && !a[0].startsWith("-")) {
+      const spec = a[0].replace("@", "==");
+      const bin = a[0].split(/[=<>@\[!~]/)[0];
+      pip.push(spec); servers.push({name: m.name, command: "/opt/mcpo/venv/bin/" + bin, args: a.slice(1)});
+    } else servers.push({name: m.name, command: m.command, args: a});
+  });
+  return {pip, servers};
+}
+function genWheels() {
+  const {pip} = mcpoPlan();
+  return `#!/bin/bash
+# Run on a machine WITH internet (Linux x86_64 with Docker, or Ubuntu 24.04 with Python 3.12). Not on Windows: pip
+# picks packages for the machine it runs on. Builds wheels/ for VM2, then copy owui-wheels.tgz to VM2.
+set -euo pipefail
+PY=\${PY:-3.12}            # must match VM2:  python3 --version  on VM2  (Ubuntu 24.04 = 3.12)
+mkdir -p wheels
+# Two downloads: the SSH server and mcpo need different MCP SDK versions (they get separate venvs on VM2)
+dl() { if command -v docker >/dev/null; then docker run --rm -v "$PWD/wheels:/wheels" python:$PY-slim pip download -q -d /wheels "$@"
+       else python3 -m venv /tmp/wheel-venv && /tmp/wheel-venv/bin/pip install -q --upgrade pip && /tmp/wheel-venv/bin/pip download -q -d wheels "$@"; fi; }
+dl pip ${sq(MCP_PIN)}
+dl pip ${sq(MCPO_PIN)}${pip.map(x => " " + sq(x)).join("")}
+tar czf owui-wheels.tgz wheels
+echo "$(ls wheels | wc -l) files in owui-wheels.tgz. On VM2, in the folder with 03-install-ssh-mcp.sh and 06-install-mcpo.sh:  tar xzf owui-wheels.tgz"
+`;
 }
 
 function genTLS() {
@@ -796,7 +864,9 @@ Environment="OLLAMA_KEEP_ALIVE=${S.keepalive}"
 Environment="OLLAMA_FLASH_ATTENTION=1"
 Environment="OLLAMA_KV_CACHE_TYPE=q8_0"
 Environment="OLLAMA_CONTEXT_LENGTH=${S.ctx}"
-EOF
+${S.pkg_src === "proxy" ? `Environment="HTTPS_PROXY=${S.pkg_url}"
+Environment="NO_PROXY=127.0.0.1,localhost"
+` : ""}EOF
 systemctl daemon-reload && systemctl restart ollama
 for i in $(seq 1 30); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 1; done; echo
 
@@ -821,7 +891,7 @@ function genSshMcp() {
 # Re-running is safe: keys that exist are kept, files are rewritten.
 set -euo pipefail
 umask 022                # STIG/CIS hosts set root's umask to 077; without this the service accounts cannot read what we install
-apt-get update -qq && apt-get install -y -qq python3-venv openssh-client curl jq >/dev/null
+${pkgEnv()}${aptNeed("python3-venv openssh-client curl jq")}
 id ssh-mcp >/dev/null 2>&1 || useradd --system --home-dir /var/lib/ssh-mcp --shell /usr/sbin/nologin ssh-mcp
 install -d -m 755 /opt/ssh-mcp
 install -d -m 750 -o root -g ssh-mcp /etc/ssh-mcp
@@ -832,9 +902,6 @@ install -d -m 750 -o ssh-mcp -g ssh-mcp /etc/ssh-mcp/keys /var/log/ssh-mcp
 /opt/ssh-mcp/venv/bin/pip install -q --upgrade pip
 /opt/ssh-mcp/venv/bin/pip install -q ${sq(MCP_PIN)}
 chmod -R u=rwX,go=rX /opt/ssh-mcp   # also repairs an earlier run made under umask 077
-# Offline site: on a connected Linux box with the same Python, run
-#   pip download ${MCP_PIN} -d wheels   then copy wheels/ here and use
-#   /opt/ssh-mcp/venv/bin/pip install --no-index --find-links wheels ${MCP_PIN}
 
 cat > /opt/ssh-mcp/server.py <<'PYEOF'
 ${server}PYEOF
@@ -1034,19 +1101,19 @@ Get-ChildItem (Join-Path $env:ProgramData 'ssh\\ssh_host_*_key.pub') | ForEach-O
 `;
 }
 function genMcpo() {
-  const cfg = {mcpServers: {}};
-  S.mcpo.forEach(m => { cfg.mcpServers[m.name] = {command: m.command, args: (m.args || "").split(/\s+/).filter(Boolean)}; });
-  const needs = new Set(S.mcpo.map(m => m.command));
+  const cfg = {mcpServers: {}}, plan = mcpoPlan();
+  plan.servers.forEach(m => { cfg.mcpServers[m.name] = {command: m.command, args: m.args}; });
+  const needs = new Set(plan.servers.map(m => m.command));
   return `#!/bin/bash
 # Run on VM2 as root. mcpo turns each stdio MCP server into an OpenAPI tool server on 127.0.0.1:8790/<name>.
 set -euo pipefail
 umask 022                # STIG/CIS hosts set root's umask to 077; without this the service accounts cannot read what we install
-apt-get update -qq && apt-get install -y -qq python3-venv curl >/dev/null
+${pkgEnv()}${aptNeed("python3-venv curl")}
 id mcpo >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/mcpo --shell /usr/sbin/nologin mcpo
 install -d -m 755 /opt/mcpo /etc/mcpo
 [ -x /opt/mcpo/venv/bin/python ] || python3 -m venv /opt/mcpo/venv
 /opt/mcpo/venv/bin/pip install -q --upgrade pip
-/opt/mcpo/venv/bin/pip install -q ${sq(MCPO_PIN)}
+/opt/mcpo/venv/bin/pip install -q ${sq(MCPO_PIN)}${plan.pip.map(x => " " + sq(x)).join("")}${plan.pip.length ? "   # servers installed here instead of uvx (no direct internet)" : ""}
 chmod -R u=rwX,go=rX /opt/mcpo   # also repairs an earlier run made under umask 077
 ${needs.has("uvx") ? `# 'uvx' servers need uv (installs into the mcpo user's home)
 sudo -u mcpo -H sh -c 'curl -LsSf https://astral.sh/uv/install.sh | sh'
@@ -1120,7 +1187,7 @@ function genNginxVM2() {
 # Run on VM2 as root. One HTTPS endpoint for Open WebUI: ${sc()}
 set -euo pipefail
 umask 022                # STIG/CIS hosts set root's umask to 077; without this the service accounts cannot read what we install
-apt-get update -qq && apt-get install -y -qq nginx >/dev/null
+${aptNeed("nginx")}
 install -d -m 750 -o root -g www-data /etc/nginx/owui-tools
 # Token files: one line each, "Bearer <token>" 1;   (root:www-data 0640)
 printf '"Bearer %s" 1;\\n' ${sq(S.tok_ssh)} > /etc/nginx/owui-tools/ssh-token.map
@@ -1202,7 +1269,7 @@ shred -u /tmp/vm1.key
 # Run on VM1 as root. HTTPS in front of Open WebUI (which listens on 127.0.0.1:${S.owui_port}).
 set -euo pipefail
 umask 022                # STIG/CIS hosts set root's umask to 077; without this the service accounts cannot read what we install
-apt-get update -qq && apt-get install -y -qq nginx >/dev/null
+${aptNeed("nginx")}
 ${tlsCopy}
 cat > /etc/nginx/sites-available/open-webui <<'EOF'
 map $http_upgrade $owui_connection {
@@ -1346,6 +1413,7 @@ function render() {
     `<div class="check"><b>Check:</b> <code>ollama list</code> shows the models; <code>ss -ltnp | grep 11434</code> shows ${S.ollama_local ? "127.0.0.1 only" : "the listener"}.</div>`));
   if (S.hosts.length) steps.push(step("s-sshmcp", ++n, "vm2", "SSH tool server",
     `<p class="why">A small MCP server (Python, official SDK pinned to <code>${MCP_PIN}</code>) with two tools: <code>list_hosts</code> and <code>run_command</code>. Runs as its own system user, listens on 127.0.0.1:8765, one SSH key per machine, host keys pinned, every command written to <code>/var/log/ssh-mcp/audit.jsonl</code>. Commands go over stdin; Linux commands are killed on the machine after the timeout.</p>` +
+    (S.pkg_src === "offline" ? `<p class="why"><b>No internet on VM2:</b> first build the Python packages on a connected machine and copy <code>owui-wheels.tgz</code> to VM2, unpacked next to this script.</p>` + fileBlock("00-download-wheels.sh", genWheels()) : "") +
     fileBlock("03-install-ssh-mcp.sh", genSshMcp()) +
     `<div class="check"><b>Check:</b> the service is <code>active (running)</code>, listens on <code>127.0.0.1:8765</code>, and the script ends by printing one ready-to-run line per machine (with that machine's public key). Keep that output for the next step.</div>`));
   if (S.hosts.length) {
@@ -1358,6 +1426,7 @@ function render() {
   }
   if (S.mcpo.length) steps.push(step("s-mcpo", ++n, "vm2", "Other MCP servers through mcpo",
     `<p class="why">mcpo (<code>${MCPO_PIN}</code>, in its own venv: it needs a different MCP SDK than the SSH server) starts each stdio server and serves it as an OpenAPI tool server at <code>127.0.0.1:8790/&lt;name&gt;</code>. Add or remove servers in the table on the left and re-run.</p>` +
+    (S.pkg_src === "offline" && !S.hosts.length ? fileBlock("00-download-wheels.sh", genWheels()) : "") +
     fileBlock("06-install-mcpo.sh", genMcpo()) +
     `<div class="check"><b>Check:</b> each server answers <code>openapi.json 200</code>.</div>`));
   steps.push(step("s-nginx2", ++n, "vm2", "Tools endpoint (nginx on VM2)",
