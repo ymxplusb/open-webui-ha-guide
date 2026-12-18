@@ -171,11 +171,17 @@ table.ref th{background:#f3f5f8}
   <div class="hint" style="margin-top:10px"><b>Remote MCP servers</b> that already speak Streamable HTTP (e.g. a vendor's <code>/mcp</code> URL). Open WebUI connects to them directly.</div>
   <table class="ed" id="remote_t"><thead><tr><th>name</th><th>URL</th><th>auth</th><th></th></tr></thead><tbody></tbody></table>
   <div class="btns"><button id="add_remote">+ remote server</button></div>
+  <div class="hint" style="margin-top:10px"><b>Apps as MCP servers</b> (see the <b>MCP apps</b> tab): OpenProject has one built in; Grafana
+  (it also queries Prometheus and Loki through Grafana), SonarQube and Prometheus each get a small server on VM2. URL = how VM2 reaches the
+  app (OpenProject: how VM1 reaches it). <b>ro</b> = read only.</div>
+  <table class="ed" id="apps_t"><thead><tr><th>app</th><th>URL</th><th>access</th><th></th></tr></thead><tbody></tbody></table>
+  <div class="btns"><button id="add_app">+ app</button></div>
 
   <h2>6. Tokens</h2>
   <div class="hint">Made in this browser with <code>crypto.getRandomValues</code>. They go into the nginx token files on VM2 and into Open WebUI.</div>
   <label>SSH tool token</label><input type="text" id="tok_ssh" readonly>
   <label>mcpo token</label><input type="text" id="tok_mcpo" readonly>
+  <label>Apps token (Grafana / Prometheus MCP on VM2)</label><input type="text" id="tok_apps" readonly>
   <div class="btns">
     <button id="regen">New tokens</button>
     <button id="export">Export settings</button>
@@ -191,6 +197,8 @@ table.ref th{background:#f3f5f8}
     <button class="tab" data-tab="discover">Discover values</button>
     <button class="tab" data-tab="diag">Check listener</button>
     <button class="tab" data-tab="ollama">Ollama configs</button>
+    <button class="tab" data-tab="apps">MCP apps</button>
+    <button class="tab" data-tab="later">Change later</button>
   </div>
   <div id="pane-setup">
   <ul id="warn"></ul>
@@ -219,6 +227,8 @@ table.ref th{background:#f3f5f8}
   </div>
   <div id="pane-diag" hidden></div>
   <div id="pane-ollama" hidden></div>
+  <div id="pane-apps" hidden></div>
+  <div id="pane-later" hidden></div>
 </section>
 </main>
 
@@ -1215,6 +1225,93 @@ WantedBy=timers.target
 UNIT
 sudo systemctl daemon-reload
 </script>
+<script type="text/plain" id="src_mcphost">
+#!/bin/bash
+# ssh-mcp-host: add, change or remove machines of the SSH tool on VM2, without re-running any install step.
+#   sudo ssh-mcp-host list
+#   sudo ssh-mcp-host add    <name> <address> <linux|windows> <ro|rw> [port]
+#   sudo ssh-mcp-host mode   <name> <ro|rw>
+#   sudo ssh-mcp-host remove <name>
+# add/mode print the line to run the machine's prep script with. Open WebUI needs no change: the model sees the
+# new list at its next list_hosts call. Every edit keeps a dated copy of config.json next to it.
+set -euo pipefail
+umask 022
+C=/etc/ssh-mcp/config.json; K=/etc/ssh-mcp/keys; KH=/etc/ssh-mcp/known_hosts
+EXEC_USER='@@EXEC_USER@@'; KEY_COMMENT_HOST='@@VM2_FQDN@@'
+[ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
+[ -f "$C" ] || { echo "$C not found: install the SSH tool server first (Setup tab, 'SSH tool server')"; exit 1; }
+command -v jq >/dev/null || { echo "jq is missing: apt-get install jq"; exit 1; }
+
+usage() { sed -n '3,6p' "$0" | sed 's/^# *//'; exit 1; }
+need_name() { [[ "$1" =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || { echo "name must be a-z, 0-9 and dashes"; exit 1; }; }
+need_mode() { case "$1" in ro|rw) ;; *) echo "mode must be ro or rw"; exit 1;; esac; }
+has() { jq -e --arg n "$1" '.hosts[$n] != null' "$C" >/dev/null; }
+edit() {   # jq args...: write the result back INTO the same file (keeps owner, mode and inode)
+  local t; t=$(mktemp)
+  if ! jq "$@" "$C" > "$t" || ! jq -e '.hosts | type == "object"' "$t" >/dev/null; then rm -f "$t"; echo "config edit failed: nothing changed"; exit 1; fi
+  cp -p "$C" "$C.bak-$(date +%Y%m%d-%H%M%S)"; cat "$t" > "$C"; rm -f "$t"
+}
+restart() {
+  systemctl restart ssh-mcp; sleep 2
+  systemctl is-active --quiet ssh-mcp && echo "ssh-mcp restarted" || { echo "ssh-mcp did not start: journalctl -u ssh-mcp -n 30"; exit 1; }
+}
+prep_line() {
+  local n=$1 os; os=$(jq -r --arg n "$n" '.hosts[$n].os' "$C")
+  if [ "$os" = windows ]; then echo "  On $n (PowerShell as Administrator):  .\\prep-$n.ps1 -PublicKey '$(cat "$K/$n.pub")'"
+  else echo "  On $n:  sudo bash prep-$n.sh '$(cat "$K/$n.pub")'"; fi
+}
+
+cmd=${1:-}; [ $# -gt 0 ] && shift
+case "$cmd" in
+  list)
+    jq -r '.hosts | to_entries[] | [.key, (.value.address + ":" + (.value.port|tostring)), .value.os, .value.mode] | @tsv' "$C" |
+      awk -F'\t' 'BEGIN { printf "%-20s %-28s %-8s %s\n", "NAME", "ADDRESS", "OS", "MODE" } { printf "%-20s %-28s %-8s %s\n", $1, $2, $3, $4 }' ;;
+  add)
+    [ $# -ge 4 ] || usage
+    n=$1; a=$2; os=$3; m=$4; p=${5:-22}
+    need_name "$n"; need_mode "$m"
+    case "$os" in linux|windows) ;; *) echo "OS must be linux or windows"; exit 1;; esac
+    [[ "$p" =~ ^[0-9]+$ ]] || { echo "port must be a number"; exit 1; }
+    has "$n" && { echo "$n already exists. Change it with: ssh-mcp-host mode $n ro|rw  (or remove it first)"; exit 1; }
+    u=$(jq -r '[.hosts[].user] | first // empty' "$C"); u=${u:-$EXEC_USER}
+    edit --arg n "$n" --arg a "$a" --arg os "$os" --arg m "$m" --argjson p "$p" --arg u "$u" \
+      '.hosts[$n] = {address: $a, port: $p, os: $os, mode: $m, user: $u, aliases: [$a]}'
+    [ -f "$K/$n" ] || sudo -u ssh-mcp ssh-keygen -q -t ed25519 -N "" -C "ssh-mcp@$KEY_COMMENT_HOST for $n" -f "$K/$n"
+    restart
+    echo; echo "Added $n ($a, $os, $m). Next:"
+    prep_line "$n"
+    echo "  Then here on VM2:  sudo ssh-mcp-pin $n  &&  sudo ssh-mcp-test" ;;
+  mode)
+    [ $# -eq 2 ] || usage
+    n=$1; m=$2; need_mode "$m"
+    has "$n" || { echo "no machine called $n"; exit 1; }
+    edit --arg n "$n" --arg m "$m" '.hosts[$n].mode = $m'
+    restart
+    echo; echo "$n is now '$m' on VM2: that is what the model is told. The machine keeps its old rights until its"
+    echo "prep script runs again with mode $m (set the mode in the page's Machines table, download prep-$n again):"
+    prep_line "$n" ;;
+  remove)
+    [ $# -eq 1 ] || usage
+    n=$1; has "$n" || { echo "no machine called $n"; exit 1; }
+    a=$(jq -r --arg n "$n" '.hosts[$n].address' "$C"); p=$(jq -r --arg n "$n" '.hosts[$n].port' "$C")
+    os=$(jq -r --arg n "$n" '.hosts[$n].os' "$C"); u=$(jq -r --arg n "$n" '.hosts[$n].user' "$C")
+    edit --arg n "$n" 'del(.hosts[$n])'
+    d=$K/removed; install -d -m 750 -o ssh-mcp -g ssh-mcp "$d"
+    for f in "$K/$n" "$K/$n.pub"; do [ -f "$f" ] && mv "$f" "$d/$(basename "$f").$(date +%Y%m%d-%H%M%S)"; done
+    w=$(mktemp); cat "$KH" > "$w"
+    ssh-keygen -R "[$a]:$p" -f "$w" >/dev/null 2>&1 || true; ssh-keygen -R "$a" -f "$w" >/dev/null 2>&1 || true
+    cat "$w" > "$KH"; rm -f "$w" "$w.old"
+    restart
+    echo; echo "Removed $n from VM2 (its key is in $d). To remove the account on $n too:"
+    if [ "$os" = windows ]; then
+      echo "  PowerShell as Administrator:  Remove-LocalUser $u; Remove-Item \$env:ProgramData\\ssh\\ssh_mcp_authorized_keys -ErrorAction SilentlyContinue"
+      echo "  (and delete its line from \$env:ProgramData\\ssh\\administrators_authorized_keys if it was rw)"
+    else
+      echo "  sudo userdel -r $u; sudo rm -f /etc/sudoers.d/90-ssh-mcp"
+    fi ;;
+  *) usage ;;
+esac
+</script>
 <script type="text/plain" id="src_diag_docker">
 # Where does Open WebUI listen? (VM1, Docker). Read-only. Run as root or a docker-group user.
 C=@@NAME@@        # container name
@@ -1296,7 +1393,10 @@ const EXAMPLE = {
           {name: "win1", address: "10.0.0.23", port: 22, os: "windows", mode: "rw"}],
   exec_user: "mcp-exec", max_timeout: 120, approve: "confirm",
   mcpo: [{name: "time", command: "uvx", args: "mcp-server-time --local-timezone=UTC"}],
-  remote: [], tok_ssh: "", tok_mcpo: "", pkg_src: "internet", pkg_url: "",
+  remote: [], tok_ssh: "", tok_mcpo: "", tok_apps: "",
+  apps: [{kind: "openproject", url: "https://openproject.example.lan", access: "ro"}, {kind: "grafana", url: "https://grafana.example.lan", access: "ro"},
+         {kind: "sonarqube", url: "https://sonarqube.example.lan", access: "ro"}, {kind: "prometheus", url: "http://prometheus.example.lan:9090", access: "ro"}],
+  pkg_src: "internet", pkg_url: "",
   vm2_gpus: [{gpu: 0, models: "gemma4:e2b@131072!", parallel: 5, kv: "q8_0"},
              {gpu: 1, models: "granite4.2@131072 nomic-embed-text@8192!", parallel: 5, kv: "q8_0"}],
   nodes: [{name: "gb10-1", fqdn: "gb10-1.example.lan", ip: "10.0.0.31", models: "gpt-oss:120b@131072! nemotron-3.5-lightning:30b@262144", parallel: 5, kv: "q8_0"},
@@ -1304,7 +1404,7 @@ const EXAMPLE = {
   speech: true, speech_gpu: 1
 };
 const SIMPLE = ["vm1_fqdn","vm1_ip","owui_port","owui_mode","owui_name","ui_cidrs","vm2_fqdn","vm2_ip","vm2_port","site_name","vm1_alt",
-  "models","embed_model","ctx","keepalive","exec_user","max_timeout","tok_ssh","tok_mcpo","pkg_src","pkg_url","speech_gpu"];
+  "models","embed_model","ctx","keepalive","exec_user","max_timeout","tok_ssh","tok_mcpo","tok_apps","pkg_src","pkg_url","speech_gpu"];
 let S;
 
 function token() { const b = new Uint8Array(32); crypto.getRandomValues(b); return Array.from(b, x => x.toString(16).padStart(2, "0")).join(""); }
@@ -1314,6 +1414,7 @@ function load() {
   for (const k in EXAMPLE) if (S[k] === undefined) S[k] = JSON.parse(JSON.stringify(EXAMPLE[k]));
   if (!S.tok_ssh) S.tok_ssh = token();
   if (!S.tok_mcpo) S.tok_mcpo = token();
+  if (!S.tok_apps) S.tok_apps = token();
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -1355,6 +1456,7 @@ function drawTables() {
   rowInputs(document.querySelector("#hosts_t tbody"), S.hosts, [{k:"name"},{k:"address"},{k:"port",num:1,w:"58px"},{k:"os",opts:["linux","windows"]},{k:"mode",opts:["ro","rw"]}]);
   rowInputs(document.querySelector("#mcpo_t tbody"), S.mcpo, [{k:"name"},{k:"command"},{k:"args"}]);
   rowInputs(document.querySelector("#remote_t tbody"), S.remote, [{k:"name"},{k:"url"},{k:"auth",opts:["none","bearer"]}]);
+  rowInputs(document.querySelector("#apps_t tbody"), S.apps, [{k:"kind",opts:Object.keys(APPS)},{k:"url"},{k:"access",opts:["ro","rw"]}]);
   rowInputs(document.querySelector("#vm2gpu_t tbody"), S.vm2_gpus, [{k:"gpu",num:1,w:"44px"},{k:"models"},{k:"parallel",num:1,w:"48px"},{k:"kv",opts:["q8_0","f16"]}]);
   rowInputs(document.querySelector("#nodes_t tbody"), S.nodes, [{k:"name",w:"70px"},{k:"fqdn"},{k:"ip",w:"96px"},{k:"models"},{k:"parallel",num:1,w:"48px"},{k:"kv",opts:["q8_0","f16"]}]);
 }
@@ -1412,6 +1514,14 @@ function validate() {
   }
   if (S.pkg_src === "offline" || S.pkg_src === "mirror") w.push(["", "Ollama models: 'ollama pull' needs registry.ollama.ai. With no internet, copy /usr/share/ollama/.ollama/models (or ~/.ollama/models) from a connected Ollama with the same models, then restart ollama."]);
   if (S.approve === "direct" && S.hosts.some(h => h.mode === "rw")) w.push(["", "Direct MCP with rw machines: the model can run root/admin commands with no prompt. Prefer 'Ask me every time'."]);
+  const aseen = new Set();
+  S.apps.forEach(a => {
+    if (!APPS[a.kind]) { w.push(["bad", "Unknown app '" + a.kind + "'."]); return; }
+    if (aseen.has(a.kind)) w.push(["bad", "App '" + a.kind + "' is listed twice (one row per app)."]); aseen.add(a.kind);
+    if (!/^https?:\/\/[^\s\/]+/.test(a.url || "")) w.push(["bad", "App '" + a.kind + "' needs a URL like https://name.example.lan"]);
+    if (a.kind === "prometheus" && a.access === "rw") w.push(["", "Prometheus MCP only reads (queries, targets, metadata): rw changes nothing."]);
+  });
+  if (S.apps.some(a => a.access === "rw" && a.kind !== "prometheus")) w.push(["", "App tools have no approval prompt in Open WebUI: an rw app lets the model change things there directly. Keep apps ro unless a task needs writes."]);
   return w;
 }
 
@@ -1463,8 +1573,8 @@ dl() { if command -v docker >/dev/null; then docker run --rm -v "$PWD/wheels:/wh
        else python3 -m venv /tmp/wheel-venv && /tmp/wheel-venv/bin/pip install -q --upgrade pip && /tmp/wheel-venv/bin/pip download -q -d wheels "$@"; fi; }
 dl pip ${sq(MCP_PIN)}
 dl pip ${sq(MCPO_PIN)}${pip.map(x => " " + sq(x)).join("")}
-tar czf owui-wheels.tgz wheels
-echo "$(ls wheels | wc -l) files in owui-wheels.tgz. On VM2, in the folder with 03-install-ssh-mcp.sh and 06-install-mcpo.sh:  tar xzf owui-wheels.tgz"
+${S.apps.some(a => a.kind === "prometheus") ? `dl pip ${sq(PROM_MCP_PIN)}      # Prometheus MCP (MCP apps tab), its own venv on VM2\n` : ""}tar czf owui-wheels.tgz wheels
+${S.apps.some(a => a.kind === "grafana") ? `curl -fsSLO https://github.com/grafana/mcp-grafana/releases/download/v${GRAFANA_MCP.v}/mcp-grafana_Linux_x86_64.tar.gz   # put next to mcp-grafana.sh on VM2\n` : ""}${S.apps.some(a => a.kind === "sonarqube") ? `curl -fsSLO https://binaries.sonarsource.com/Distribution/sonarqube-mcp-server/sonarqube-mcp-server-${SONAR_MCP.v}.jar   # put next to mcp-sonarqube.sh on VM2\n` : ""}echo "$(ls wheels | wc -l) files in owui-wheels.tgz. On VM2, in the folder with 03-install-ssh-mcp.sh and 06-install-mcpo.sh:  tar xzf owui-wheels.tgz"
 `;
 }
 
@@ -1691,7 +1801,10 @@ for n in $(jq -r '.hosts|keys[]' /etc/ssh-mcp/config.json); do
   echo "== $n"; call "{\\"jsonrpc\\":\\"2.0\\",\\"id\\":2,\\"method\\":\\"tools/call\\",\\"params\\":{\\"name\\":\\"run_command\\",\\"arguments\\":{\\"host\\":\\"$n\\",\\"command\\":\\"hostname\\",\\"timeout_seconds\\":20}}}"
 done
 EOF
-chmod 755 /usr/local/sbin/ssh-mcp-pin /usr/local/sbin/ssh-mcp-test
+# Helper: add, change (ro/rw) or remove machines later without re-running this script (Change later tab)
+cat > /usr/local/sbin/ssh-mcp-host <<'HOSTEOF'
+${hostTool()}HOSTEOF
+chmod 755 /usr/local/sbin/ssh-mcp-pin /usr/local/sbin/ssh-mcp-test /usr/local/sbin/ssh-mcp-host
 
 systemctl daemon-reload && systemctl enable --now ssh-mcp && systemctl restart ssh-mcp
 sleep 3; systemctl --no-pager --lines=5 status ssh-mcp | head -12
@@ -1895,6 +2008,10 @@ function genNginxVM2() {
         proxy_send_timeout 330s;
         proxy_pass http://127.0.0.1:8790/;
     }`);
+  // Routes added by later scripts are written here too, so re-running this step never drops them.
+  vm2Inst().filter(i => i.loc !== "ollama").forEach(i => loc.push(gpuLoc(i)));
+  if (S.speech) loc.push(SPEECH_LOC);
+  vm2Apps().forEach(a => loc.push(appLoc(a)));
   return `#!/bin/bash
 # Run on VM2 as root. One HTTPS endpoint for Open WebUI: ${sc()}
 set -euo pipefail
@@ -1904,7 +2021,7 @@ install -d -m 750 -o root -g www-data /etc/nginx/owui-tools
 # Token files: one line each, "Bearer <token>" 1;   (root:www-data 0640)
 printf '"Bearer %s" 1;\\n' ${sq(S.tok_ssh)} > /etc/nginx/owui-tools/ssh-token.map
 printf '"Bearer %s" 1;\\n' ${sq(S.tok_mcpo)} > /etc/nginx/owui-tools/mcpo-token.map
-chown root:www-data /etc/nginx/owui-tools/*.map && chmod 640 /etc/nginx/owui-tools/*.map
+${appsNeedToken() ? `printf '"Bearer %s" 1;\\n' ${sq(S.tok_apps)} > /etc/nginx/owui-tools/apps-token.map\n` : ""}chown root:www-data /etc/nginx/owui-tools/*.map && chmod 640 /etc/nginx/owui-tools/*.map
 
 # "Bearer <64 hex>" map keys need a bigger map hash bucket. It must be set before ANY map in nginx (else
 # "duplicate" or "could not build map_hash"), so it goes in conf.d, which loads before sites-enabled. Once only.
@@ -1926,7 +2043,7 @@ map $http_authorization $mcpo_token_ok {
     default 0;
     include /etc/nginx/owui-tools/mcpo-token.map;
 }
-map $http_upgrade $owui_tools_connection {
+${appsNeedToken() ? APPS_MAP + "\n" : ""}map $http_upgrade $owui_tools_connection {
     default upgrade;
     ''      '';
 }
@@ -2134,7 +2251,7 @@ function render() {
   if (S.hosts.length) {
     const files = S.hosts.map(h => h.os === "windows" ? fileBlock("prep-" + h.name + ".ps1", genPrepWindows(h)) : fileBlock("prep-" + h.name + ".sh", genPrepLinux(h))).join("");
     steps.push(step("s-prep", ++n, "tgt", "Prepare each machine",
-      `<p class="why"><b>Do not run 03-install-ssh-mcp.sh on these machines</b>: it runs on VM2 only. Each machine gets only its own <code>prep-&lt;name&gt;</code> script below. Copy each script to its machine and run it with the line the previous step printed. It creates <code>${esc(S.exec_user)}</code> (no usable password), installs the key so it only works from VM2 (${esc(S.vm2_ip)}), and grants <b>rw</b> (sudo / Administrator) or <b>ro</b> (no sudo; Linux gets the adm and systemd-journal groups to read logs). It warns if sshd's AllowUsers/AllowGroups would refuse the account, and prints the host key fingerprints.</p>` + files +
+      `<p class="why"><b>Do not run 03-install-ssh-mcp.sh on these machines</b>: it runs on VM2 only. Each machine gets only its own <code>prep-&lt;name&gt;</code> script below. Copy each script to its machine and run it with the line the previous step printed. It creates <code>${esc(S.exec_user)}</code> (no usable password), installs the key so it only works from VM2 (${esc(S.vm2_ip)}), and grants <b>rw</b> (sudo / Administrator) or <b>ro</b> (no sudo; Linux gets the adm and systemd-journal groups to read logs). It warns if sshd's AllowUsers/AllowGroups would refuse the account, and prints the host key fingerprints. <b>Adding, removing or switching a machine between ro and rw later</b>: see the <b>Change later</b> tab (no re-install, nginx untouched).</p>` + files +
       `<p class="why" style="margin-top:12px">Back on VM2, pin each machine's host key and test:</p>` +
       fileBlock("05-pin-and-test.sh", S.hosts.map(h => "ssh-mcp-pin " + h.name).join("\n") + "\nssh-mcp-test\n") +
       `<div class="check"><b>Check:</b> <code>ssh-mcp-test</code> prints each machine's hostname with <code>"exit_code": 0</code>. Exit 255 = SSH refused: wrong key, AllowUsers, firewall, or the host key is not pinned.</div>`));
@@ -2205,6 +2322,8 @@ function render() {
   $("disc_scripts").innerHTML = discHtml();
   $("pane-diag").innerHTML = diagHtml();
   $("pane-ollama").innerHTML = ollamaHtml();
+  $("pane-apps").innerHTML = appsHtml();
+  $("pane-later").innerHTML = laterHtml();
 }
 
 // ---------------------------------------------------------------- tab: Ollama configs (plain commands per machine)
@@ -2295,6 +2414,274 @@ function ollamaHtml() {
   return out.join("");
 }
 
+// ---------------------------------------------------------------- MCP apps (OpenProject built in; Grafana, SonarQube, Prometheus on VM2)
+const APPS = {
+  openproject: {label: "OpenProject", builtin: true},
+  grafana:     {label: "Grafana", port: 8792, loc: "grafana-mcp", tok: "apps"},
+  sonarqube:   {label: "SonarQube", port: 8793, loc: "sonarqube-mcp", tok: "user"},
+  prometheus:  {label: "Prometheus", port: 8794, loc: "prometheus-mcp", tok: "apps"},
+};
+const GRAFANA_MCP = {v: "2.7.0", sha: "7effe16905cfae78590bea387109fe26cfc0a1d03e79ad2dd260f8b1f0ab9025"};
+const SONAR_MCP = {v: "1.33.0.5260", sha: "10588a1c895560fc71c2ba2456108ff2c2d64583fa69aa00bcba8603de9d044d"};
+const PROM_MCP_PIN = "prometheus-mcp-server==1.6.2";
+const APPS_MAP = `map $http_authorization $apps_token_ok {
+    default 0;
+    include /etc/nginx/owui-tools/apps-token.map;
+}`;
+const SPEECH_LOC = `    location /kokoro/ {          # TTS: Open WebUI base URL .../kokoro/v1
+        proxy_pass http://127.0.0.1:8880/;
+        proxy_read_timeout 300s;
+        client_max_body_size 2m;
+    }
+    location /parakeet/ {        # STT: Open WebUI base URL .../parakeet/v1
+        proxy_pass http://127.0.0.1:8881/;
+        proxy_read_timeout 300s;
+        proxy_request_buffering on;
+        client_max_body_size 100m;
+    }`;
+function gpuLoc(i) {
+  return `    location /${i.loc}/ {
+        proxy_set_header Host 127.0.0.1:${i.port};
+        proxy_set_header Origin "";
+        proxy_pass http://127.0.0.1:${i.port}/;
+    }`;
+}
+function vm2Apps() { return S.apps.filter(a => APPS[a.kind] && !APPS[a.kind].builtin); }
+function appsNeedToken() { return vm2Apps().some(a => APPS[a.kind].tok === "apps"); }
+function appBase(a) { return (a.url || "").trim().replace(/\/+$/, ""); }
+function appMcpURL(a) { return APPS[a.kind].builtin ? appBase(a) + "/mcp" : sc() + "/" + APPS[a.kind].loc + "/mcp"; }
+function appLoc(a) {
+  const m = APPS[a.kind], chk = m.tok === "apps";
+  return `    # ${m.label} MCP server (MCP apps tab). ${chk ? "nginx checks the apps token, then strips it." : "Open WebUI sends the SonarQube user token; nginx passes it through."}
+    location /${m.loc}/ {
+        if ($owui_client = 0) { return 403; }
+${chk ? `        if ($apps_token_ok = 0) { add_header WWW-Authenticate "Bearer" always; return 401; }\n` : ""}        proxy_set_header Host 127.0.0.1:${m.port};
+        proxy_set_header Origin "";
+${chk ? `        proxy_set_header Authorization "";\n` : ""}        proxy_read_timeout 330s;
+        proxy_pass http://127.0.0.1:${m.port}/;
+    }`;
+}
+function hostTool() { return fillPh(raw("src_mcphost"), {EXEC_USER: S.exec_user, VM2_FQDN: S.vm2_fqdn}); }
+
+function genApp(a) {
+  const m = APPS[a.kind], svc = "mcp-" + a.kind, ro = a.access !== "rw", url = appBase(a), home = "/var/lib/" + svc;
+  const env = {}, parts = {deps: "curl", fetch: "", token: "", exec: ""};
+  const tokenAsk = (prompt, varName, optional) => `# The credential is asked once (hidden) and kept in /etc/${svc}/env (root, 0600). Replace it: sudo NEW_TOKEN=1 bash ${svc}.sh
+E=/etc/${svc}/env
+if [ ! -f "$E" ] || [ "\${NEW_TOKEN:-0}" = 1 ]; then
+  read -rsp ${sq(prompt + ": ")} T; echo
+  ${optional ? "" : `[ -n "$T" ] || { echo "no token entered"; exit 1; }\n  `}( umask 077; if [ -n "$T" ]; then printf '${varName}=%s\\n' "$T"; else echo "# no token: the app needs no login"; fi > "$E.new" )
+  unset T; chown root:root "$E.new"; chmod 600 "$E.new"; mv "$E.new" "$E"
+fi`;
+  const fetch = (file, urlDl, sha, dest, have) => `D=$(dirname "$(readlink -f "$0")")
+F=${file}
+if [ ! -f ${have} ]; then
+  SRC=$D/$F      # no internet: put the file next to this script (00-download-wheels.sh downloads it)
+  [ -f "$SRC" ] || { SRC=$(mktemp -d)/$F; curl -fsSL -o "$SRC" ${sq(urlDl)}; }
+  echo "${sha}  $SRC" | sha256sum -c --quiet || { echo "checksum mismatch: $SRC is not the expected release"; exit 1; }
+  install -d -m 755 ${dest}`;
+  if (a.kind === "grafana") {
+    parts.token = tokenAsk("Grafana service account token (glsa_..., role " + (ro ? "Viewer" : "Editor") + ")", "GRAFANA_SERVICE_ACCOUNT_TOKEN", false);
+    parts.fetch = fetch("mcp-grafana_Linux_x86_64.tar.gz", `https://github.com/grafana/mcp-grafana/releases/download/v${GRAFANA_MCP.v}/mcp-grafana_Linux_x86_64.tar.gz`, GRAFANA_MCP.sha, "/opt/" + svc + "/" + GRAFANA_MCP.v, "/opt/" + svc + "/" + GRAFANA_MCP.v + "/mcp-grafana") + `
+  tar -xzf "$SRC" -C /opt/${svc}/${GRAFANA_MCP.v} mcp-grafana && chmod 755 /opt/${svc}/${GRAFANA_MCP.v}/mcp-grafana
+fi`;
+    Object.assign(env, {GRAFANA_URL: url});
+    parts.exec = `/opt/${svc}/${GRAFANA_MCP.v}/mcp-grafana --transport streamable-http --address 127.0.0.1:${m.port}${ro ? " --disable-write" : ""}`;
+  } else if (a.kind === "sonarqube") {
+    parts.deps = "curl openjdk-21-jre-headless";
+    const jar = `sonarqube-mcp-server-${SONAR_MCP.v}.jar`;
+    parts.fetch = fetch(jar, `https://binaries.sonarsource.com/Distribution/sonarqube-mcp-server/${jar}`, SONAR_MCP.sha, "/opt/" + svc, "/opt/" + svc + "/" + jar) + `
+  install -m 644 "$SRC" /opt/${svc}/$F
+fi
+install -d -m 750 -o ${svc} -g ${svc} ${home}/tmp
+# The server asks SonarQube for its version at start and stops if it gets no answer: check that first
+v=$(curl -fsS -m 15 ${sq(url + "/api/server/version")} 2>&1) || { echo "VM2 cannot reach ${url}: $v"; echo "Fix the URL, DNS, firewall or the CA (VM2 must trust SonarQube's certificate), then run this again."; exit 1; }
+echo "SonarQube $v answers at ${url}"
+maj=\${v%%.*}
+if ! { [ "$maj" -ge 2025 ] 2>/dev/null || { [ "$maj" -ge 25 ] && [ "$maj" -lt 1000 ]; } 2>/dev/null; }; then
+  echo "SonarQube $v is too old for the SonarQube MCP server: it needs SonarQube Server 2025.1+ or Community Build 25.1+."; exit 1
+fi`;
+    Object.assign(env, {STORAGE_PATH: home, SONARQUBE_URL: url, SONARQUBE_TRANSPORT: "http", SONARQUBE_HTTP_HOST: "127.0.0.1", SONARQUBE_HTTP_PORT: m.port, SONARQUBE_READ_ONLY: ro ? "true" : "false"});
+    parts.exec = `/usr/lib/jvm/java-21-openjdk-amd64/bin/java -Xms64m -Xmx768m -XX:+ExitOnOutOfMemoryError -XX:+UseSerialGC -Djava.io.tmpdir=${home}/tmp -jar /opt/${svc}/${jar}`;
+  } else if (a.kind === "prometheus") {
+    parts.deps = "curl python3-venv";
+    parts.token = tokenAsk("Prometheus bearer token (press Enter if Prometheus needs no login)", "PROMETHEUS_TOKEN", true);
+    parts.fetch = `[ -x /opt/${svc}/venv/bin/python ] || python3 -m venv /opt/${svc}/venv
+/opt/${svc}/venv/bin/pip install -q --upgrade pip
+/opt/${svc}/venv/bin/pip install -q ${sq(PROM_MCP_PIN)}
+chmod -R u=rwX,go=rX /opt/${svc}   # also repairs an earlier run made under umask 077`;
+    Object.assign(env, {PROMETHEUS_URL: url, PROMETHEUS_MCP_SERVER_TRANSPORT: "http", PROMETHEUS_MCP_BIND_HOST: "127.0.0.1", PROMETHEUS_MCP_BIND_PORT: m.port,
+      SSL_CERT_FILE: "/etc/ssl/certs/ca-certificates.crt", REQUESTS_CA_BUNDLE: "/etc/ssl/certs/ca-certificates.crt"});
+    parts.exec = `/opt/${svc}/venv/bin/prometheus-mcp-server`;
+  }
+  const chk = m.tok === "apps";
+  return `#!/bin/bash
+# Run on VM2 as root, after the Setup tab's "Tools endpoint (nginx on VM2)" step. Re-running is safe (keeps the token).
+# ${m.label} MCP server for Open WebUI: 127.0.0.1:${m.port}, nginx ${sc()}/${m.loc}/mcp (VM1 only${chk ? ", apps token" : ""}). Access: ${ro ? "read only" : "read and write"}.
+# To change access later: set it in the page's apps table, download this script again and re-run it.
+set -euo pipefail
+umask 022                # STIG/CIS: root's umask is 077
+[ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
+${a.kind === "prometheus" ? pkgEnv() : (S.pkg_src === "proxy" ? pkgEnv() : "")}${aptNeed(parts.deps)}
+SITE=/etc/nginx/sites-available/owui-tools
+[ -f "$SITE" ] || { echo "Run the Setup tab's 'Tools endpoint (nginx on VM2)' step first, then this again."; exit 1; }
+id ${svc} >/dev/null 2>&1 || useradd --system --home-dir ${home} --shell /usr/sbin/nologin ${svc}
+install -d -m 750 -o ${svc} -g ${svc} ${home}
+install -d -m 755 /etc/${svc}
+${parts.token ? parts.token + "\n" : ""}${parts.fetch}
+
+cat > /etc/systemd/system/${svc}.service <<'EOF'
+[Unit]
+Description=${m.label} MCP server for Open WebUI (127.0.0.1:${m.port}, nginx /${m.loc}/, ${ro ? "read only" : "read-write"})
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=${svc}
+Group=${svc}
+WorkingDirectory=${home}
+Environment=HOME=${home}
+${Object.entries(env).map(([k, v]) => `Environment=${k}=${v}`).join("\n")}
+${parts.token ? `EnvironmentFile=/etc/${svc}/env\n` : ""}ExecStart=${parts.exec}
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=${home}
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# nginx: add this server's route to the tools endpoint (only if it is not there yet; restored if nginx rejects it)
+${chk ? `printf '"Bearer %s" 1;\\n' ${sq(S.tok_apps)} > /etc/nginx/owui-tools/apps-token.map
+chown root:www-data /etc/nginx/owui-tools/apps-token.map && chmod 640 /etc/nginx/owui-tools/apps-token.map
+` : ""}cp -p "$SITE" "$SITE.bak-${svc}"
+blk=$(mktemp)
+ins() { awk -v f="$blk" -v pat="$1" 'BEGIN { while ((getline l < f) > 0) b = b l "\\n" } !d && $0 ~ pat { printf "%s", b; d = 1 } { print }' "$SITE" > "$SITE.new" && cat "$SITE.new" > "$SITE" && rm -f "$SITE.new"; }
+${chk ? `if ! grep -q 'apps_token_ok {' "$SITE"; then
+  cat > "$blk" <<'EOF'
+${APPS_MAP}
+EOF
+  ins '^server [{]'
+fi
+` : ""}if ! grep -q 'location /${m.loc}/ ' "$SITE"; then
+  cat > "$blk" <<'EOF'
+${appLoc(a)}
+EOF
+  ins '^    location /ollama/ [{]'
+fi
+rm -f "$blk"
+if ! grep -q 'location /${m.loc}/ ' "$SITE" || ! nginx -t 2>/dev/null; then
+  cat "$SITE.bak-${svc}" > "$SITE"; echo "nginx did not accept the /${m.loc}/ route: restored $SITE"; nginx -t; exit 1
+fi
+systemctl reload nginx
+
+systemctl daemon-reload
+systemctl enable -q ${svc}
+systemctl restart ${svc}
+echo "Waiting for ${svc}..."
+init='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}'
+for i in $(seq 1 45); do
+  code=$(curl -s -o /tmp/${svc}-check.out -w '%{http_code}' -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' ${a.kind === "sonarqube" ? "-H 'Authorization: Bearer check' " : ""}-d "$init" http://127.0.0.1:${m.port}/mcp || true)
+  [ "$code" != 000 ] && break; sleep 2
+done
+echo "MCP check: HTTP $code $(grep -o '"serverInfo":{[^}]*}' /tmp/${svc}-check.out | head -1)"
+[ "$code" = 000 ] && echo "No answer. See: journalctl -u ${svc} -n 40. Most often VM2 cannot reach ${url} or does not trust its certificate."
+rm -f /tmp/${svc}-check.out
+systemctl --no-pager --lines=5 status ${svc} | head -8
+echo
+echo "Open WebUI (Admin Panel > Settings > Integrations > External Tool Servers > + Add): type MCP (Streamable HTTP)"
+echo "  URL ${appMcpURL(a)}   Auth Bearer   Key ${chk ? "the apps token (page, Tokens)" : "the SonarQube user token of the account you made"}"
+`;
+}
+
+function appsHtml() {
+  const out = [];
+  let k = 0;
+  if (!S.apps.length) return `<div class="step"><p class="why">No apps listed. Add OpenProject, Grafana, SonarQube or Prometheus under "Apps as MCP servers" on the left.</p></div>`;
+  out.push(step("a-intro", ++k, "any", "What this tab sets up",
+    `<p class="why">Each app becomes a set of tools the model can call (search, read, ${S.apps.some(a => a.access === "rw") ? "and on rw apps create or change" : "no changes: every app is ro"}). OpenProject serves MCP itself at <code>/mcp</code>, so only an account and a token are needed. Grafana, SonarQube and Prometheus each get a small server on VM2 (127.0.0.1 only), behind the same tools endpoint as the SSH tool, VM1 only. Grafana's server also queries Prometheus and Loki through Grafana's data sources, so with Grafana you may not need the Prometheus one.</p>
+    <table class="ref"><tr><th>App</th><th>Runs</th><th>Access</th><th>How it is limited</th><th>Open WebUI URL</th></tr>${S.apps.filter(a => APPS[a.kind]).map(a => `<tr><td>${esc(APPS[a.kind].label)}</td><td>${APPS[a.kind].builtin ? "inside the app" : "VM2, 127.0.0.1:" + APPS[a.kind].port}</td><td>${a.access}</td><td>${esc({openproject: "the account's project roles + the MCP tools you switch on", grafana: a.access === "rw" ? "service account role Editor" : "service account role Viewer + --disable-write", sonarqube: a.access === "rw" ? "the account's permissions" : "SONARQUBE_READ_ONLY=true + the account's permissions", prometheus: "Prometheus' query API only reads"}[a.kind])}</td><td><code>${esc(appMcpURL(a))}</code></td></tr>`).join("")}</table>` +
+    (S.pkg_src !== "internet" && S.pkg_src !== "proxy" && vm2Apps().length ? `<div class="check"><b>No internet on VM2:</b> 00-download-wheels.sh (Setup tab) also downloads ${vm2Apps().map(a => ({grafana: "the mcp-grafana release", sonarqube: "the SonarQube MCP jar", prometheus: "the Prometheus MCP wheels"}[a.kind])).join(", ")}; put them next to these scripts on VM2. SonarQube also needs the apt package openjdk-21-jre-headless from your mirror.</div>` : "")).html);
+  S.apps.filter(a => APPS[a.kind]).forEach(a => {
+    const ro = a.access !== "rw";
+    if (a.kind === "openproject") out.push(step("a-openproject", ++k, "ui", "OpenProject (built in: nothing to install)",
+      `<ol class="click">
+      <li><b>Administration › Artificial Intelligence (AI) › Model Context Protocol (MCP)</b>: enable the MCP server.${ro ? " For read only, switch off the tools that create, update or delete (keep the list/read ones)." : ""}</li>
+      <li><b>Administration › API and webhooks</b>: <b>Enable API tokens</b> (personal tokens), Save.</li>
+      <li><b>Administration › Users › + User</b>: a service account, e.g. <code>owui-mcp</code>. Add it to the projects the model may see with ${ro ? "a role that can only view (e.g. <b>Reader</b>)" : "a role that may edit work packages (e.g. <b>Member</b>)"}. The tools can do only what this account can.</li>
+      <li>Sign in as that account › <b>My account › Access tokens › API › + API token</b> → copy it once.</li>
+      <li>Open WebUI: add <code>${esc(appMcpURL(a))}</code>, Bearer = that token (last step of this tab). VM1 must reach ${esc(appBase(a))} and trust its certificate (the "trust" step covers certificates from your site CA).</li></ol>
+      <div class="check"><b>Check (from VM1):</b> <code>curl -s -o /dev/null -w '%{http_code}\\n' ${esc(appBase(a))}/mcp</code> prints <code>401</code> (alive, wants a token). 404 = MCP is not enabled.</div>`).html);
+    if (a.kind === "grafana") out.push(step("a-grafana", ++k, "vm2", "Grafana MCP server (also Prometheus + Loki queries)",
+      `<p class="why">First in Grafana: <b>Administration › Users and access › Service accounts › Add service account</b> <code>owui-mcp</code>, role <b>${ro ? "Viewer" : "Editor"}</b> → <b>Add service account token</b> → copy it (<code>glsa_…</code>). The script asks for it once (hidden) and keeps it on VM2 only. mcp-grafana ${GRAFANA_MCP.v}, checksum-verified, ${ro ? "started with <code>--disable-write</code>" : "with write tools on (dashboards, annotations, alerts)"}.</p>` +
+      fileBlock("mcp-grafana.sh", genApp(a)) +
+      `<div class="check"><b>Check:</b> <code>MCP check: HTTP 200</code> with <code>"name":"mcp-grafana"</code>. In a chat: <i>“List the Grafana data sources.”</i></div>`).html);
+    if (a.kind === "sonarqube") out.push(step("a-sonarqube", ++k, "vm2", "SonarQube MCP server",
+      `<p class="why">First in SonarQube: <b>Administration › Security › Users › Create User</b> <code>owui-mcp</code>; give it ${ro ? "<b>Browse</b> on the projects (the default group may already)" : "<b>Browse</b>, <b>Administer Issues</b> and <b>Administer Security Hotspots</b> on the projects"}; then in that user's row › <b>Tokens</b> › generate a <b>User</b> token. That token goes into Open WebUI, not VM2: the server passes each request's token on to SonarQube. SonarQube MCP ${SONAR_MCP.v} (Java 21), checksum-verified, <code>SONARQUBE_READ_ONLY=${ro}</code>. <b>Needs SonarQube Server 2025.1 or newer (or Community Build 25.1+)</b>: the script checks VM2 can reach SonarQube and its version before it changes anything.</p>` +
+      fileBlock("mcp-sonarqube.sh", genApp(a)) +
+      `<div class="check"><b>Check:</b> <code>MCP check: HTTP 200</code>. In a chat: <i>“Which SonarQube projects fail their quality gate?”</i></div>`).html);
+    if (a.kind === "prometheus") out.push(step("a-prometheus", ++k, "vm2", "Prometheus MCP server",
+      `<p class="why">Runs PromQL queries and lists targets and metrics (read only by nature). <code>${PROM_MCP_PIN}</code> in its own venv. If Prometheus needs a login, the script asks for a bearer token once (hidden); press Enter if not.</p>` +
+      fileBlock("mcp-prometheus.sh", genApp(a)) +
+      `<div class="check"><b>Check:</b> <code>MCP check: HTTP 200</code>. In a chat: <i>“Which Prometheus targets are down?”</i></div>`).html);
+  });
+  const rows = S.apps.filter(a => APPS[a.kind]).map(a => [APPS[a.kind].label, appMcpURL(a), APPS[a.kind].tok === "apps" ? S.tok_apps : (a.kind === "sonarqube" ? "(the SonarQube user token)" : "(the OpenProject API token)"), a.kind]);
+  out.push(step("a-owui", ++k, "ui", "Open WebUI: add the app tool servers",
+    `<ol class="click"><li><b>Admin Panel › Settings › Integrations › Tools › External Tool Servers › + Add Connection</b>, once per row: type <b>MCP (Streamable HTTP)</b>, the URL, Auth <b>Bearer</b>, the key, ID/name as shown → verify → Save. Leave access empty (= admins only) or pick the groups that may use it.
+      <table class="ref"><tr><th>App</th><th>URL</th><th>Key</th><th>ID</th></tr>${rows.map(r => `<tr><td>${esc(r[0])}</td><td><code>${esc(r[1])}</code></td><td><code style="word-break:break-all">${esc(r[2])}</code></td><td>${esc(r[3])}</td></tr>`).join("")}</table></li>
+      <li><b>Workspace › Models</b> → each model that should use them → <b>Tools</b>: tick the app servers → <b>Advanced Params › Function Calling = Native</b> → Save.</li>
+      <li>These tools run <b>without an approval prompt</b> (only the SSH tool has one). That is why every app is ro unless you chose rw, and why each app account has only the rights the model needs.</li></ol>`).html);
+  return out.join("");
+}
+
+// ---------------------------------------------------------------- Change later
+function laterHtml() {
+  const out = [];
+  let k = 0;
+  const hostRows = S.hosts.map(h => `sudo ssh-mcp-host add ${h.name} ${h.address || "<address>"} ${h.os} ${h.mode}${+h.port && +h.port !== 22 ? " " + h.port : ""}`);
+  out.push(step("l-what", ++k, "any", "What changes where",
+    `<table class="ref"><tr><th>Change</th><th>VM2</th><th>The machine / app</th><th>Open WebUI</th><th>Re-run setup steps?</th></tr>
+    <tr><td>Add a machine</td><td><code>ssh-mcp-host add</code></td><td>its prep script</td><td>nothing</td><td>no (not step 3, not nginx)</td></tr>
+    <tr><td>Machine ro ↔ rw</td><td><code>ssh-mcp-host mode</code></td><td>its prep script again, new mode</td><td>nothing</td><td>no</td></tr>
+    <tr><td>Remove a machine</td><td><code>ssh-mcp-host remove</code></td><td>delete the account (optional)</td><td>nothing</td><td>no</td></tr>
+    <tr><td>Approval prompt on/off</td><td>nothing</td><td>nothing</td><td>a few clicks (below)</td><td>no</td></tr>
+    <tr><td>App ro ↔ rw</td><td>re-run that app's script</td><td>the app account's role</td><td>nothing</td><td>no</td></tr></table>
+    <p class="why">The nginx step on VM2 never needs to run again for these. If you do re-run it, it now writes every route (GPU cards, speech, apps) itself, so nothing is lost.</p>`).html);
+  out.push(step("l-tool", ++k, "vm2", "Once: the ssh-mcp-host helper on VM2",
+    `<p class="why">New installs of the SSH tool step already have it. If yours was installed earlier, put it in place once (no restart, nothing else changes). <code>sudo ssh-mcp-host list</code> shows the machines.</p>` +
+    fileBlock("ssh-mcp-host", hostTool()) +
+    fileBlock("install-ssh-mcp-host.sh", `sudo install -m 755 ssh-mcp-host /usr/local/sbin/ssh-mcp-host\nsudo ssh-mcp-host list\n`)).html);
+  out.push(step("l-add", ++k, "tgt", "Add a machine",
+    `<ol class="click"><li>Add its row under <b>Machines</b> on the left (name, address, OS, ro/rw): that makes its <code>prep-&lt;name&gt;</code> script in the Setup tab (step "Prepare each machine").</li>
+    <li>On VM2, its line from below. It adds the machine, makes its own key, restarts the SSH tool (a few seconds) and prints the prep line.</li>
+    <li>On the new machine: its prep script with that line.</li>
+    <li>On VM2: <code>sudo ssh-mcp-pin &lt;name&gt;</code> (compare the fingerprints) then <code>sudo ssh-mcp-test</code>.</li></ol>` +
+    (hostRows.length ? fileBlock("add-machine-lines.txt", "# one line per machine in the table; run only the line of the machine you are adding\n" + hostRows.join("\n") + "\n") : "")).html);
+  out.push(step("l-mode", ++k, "tgt", "Switch a machine between ro and rw",
+    `<p class="why">Two halves, both needed. VM2's list is what the model is told; the machine's account is what it can actually do.</p>
+    <ol class="click"><li>VM2: <code>sudo ssh-mcp-host mode &lt;name&gt; rw</code> (or <code>ro</code>). It prints the prep line.</li>
+    <li>Page: set the machine's mode on the left, download its <code>prep-&lt;name&gt;</code> again, run it on the machine with that line.
+    rw adds passwordless sudo (Linux) or Administrators (Windows, key moves to administrators_authorized_keys); ro removes them again.</li>
+    <li>VM2: <code>sudo ssh-mcp-test</code>.</li></ol>`).html);
+  out.push(step("l-remove", ++k, "vm2", "Remove a machine",
+    `<p class="why"><code>sudo ssh-mcp-host remove &lt;name&gt;</code>: takes it out of the list, moves its key to <code>/etc/ssh-mcp/keys/removed/</code>, unpins its host key, restarts the tool and prints how to delete the account on the machine. Remove its row on the left too.</p>`).html);
+  out.push(step("l-approve", ++k, "ui", "Change the approval prompt",
+    `<p class="why">Approval lives only in Open WebUI. VM2 serves the same SSH tool either way, so nothing is re-installed.</p>
+    <table class="ref"><tr><th>From → to</th><th>Do this in Open WebUI</th></tr>
+    <tr><td>Ask every time → <b>no prompt</b>, keep the tool</td><td><b>Workspace › Tools › SSH Exec › gear (Valves)</b>: <code>CONFIRM_EACH_COMMAND</code> off → Save. Applies to the next command. Turn it back on the same way.</td></tr>
+    <tr><td>Ask every time → direct MCP</td><td><b>Admin Panel › Settings › Integrations › External Tool Servers › +</b>: MCP, <code>${esc(sc())}/ssh/mcp</code>, Bearer <code style="word-break:break-all">${esc(S.tok_ssh)}</code>. Then <b>Workspace › Models</b>: untick <i>SSH Exec</i>, tick <i>ssh-exec</i>. Then delete the <i>SSH Exec</i> tool (Workspace › Tools).</td></tr>
+    <tr><td>Direct MCP → ask every time</td><td><b>First</b> delete the <code>/ssh/mcp</code> connection under External Tool Servers (otherwise the model can still reach the machines without a prompt). Then switch the radio on the left to "Ask me every time" and follow the Setup tab's Open WebUI step (Workspace › Tools › + the SSH Exec tool, its token in Valves, tick it on the models).</td></tr>
+    <tr><td>Who may use it</td><td>Workspace › Tools › SSH Exec (or the External Tool Server) › access: the groups allowed. Empty = admins only.</td></tr></table>`).html);
+  if (S.apps.length) out.push(step("l-apps", ++k, "vm2", "Apps: access or token",
+    `<ul class="click"><li><b>ro ↔ rw</b>: set it in the apps table on the left, download that app's script (MCP apps tab) again and re-run it on VM2 (it keeps the token). Then change the app account: Grafana service account role Viewer ↔ Editor; SonarQube user permissions; OpenProject project role and the MCP tools switched on.</li>
+    <li><b>New token</b> (Grafana / Prometheus): <code>sudo NEW_TOKEN=1 bash mcp-grafana.sh</code>. SonarQube / OpenProject tokens live in Open WebUI: edit the connection's key.</li></ul>`).html);
+  return out.join("");
+}
+
 // ---------------------------------------------------------------- tabs: discover + check listener
 function raw(id) { return $(id).textContent.replace(/^\n/, ""); }
 function fillPh(t, m) { return t.replace(/@@([A-Z0-9_]+)@@/g, (x, k) => (k in m ? String(m[k]) : x)); }
@@ -2380,7 +2767,7 @@ function applyDiscovery() {
 }
 
 function showTab(t) {
-  ["setup", "discover", "diag", "ollama"].forEach(x => { $("pane-" + x).hidden = x !== t; });
+  ["setup", "discover", "diag", "ollama", "apps", "later"].forEach(x => { $("pane-" + x).hidden = x !== t; });
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   localStorage.setItem(KEY + "-tab", t);
 }
@@ -2401,14 +2788,15 @@ $("add_host").onclick = () => { S.hosts.push({name: "host" + (S.hosts.length + 1
 $("add_vm2gpu").onclick = () => { S.vm2_gpus.push({gpu: S.vm2_gpus.length, models: "", parallel: 5, kv: "q8_0"}); drawTables(); render(); };
 $("add_node").onclick = () => { S.nodes.push({name: "gpu" + (S.nodes.length + 1), fqdn: "", ip: "", models: "", parallel: 5, kv: "q8_0"}); drawTables(); render(); };
 $("add_mcpo").onclick = () => { S.mcpo.push({name: "server" + (S.mcpo.length + 1), command: "", args: ""}); drawTables(); render(); };
+$("add_app").onclick = () => { S.apps.push({kind: Object.keys(APPS).find(k => !S.apps.some(a => a.kind === k)) || "grafana", url: "https://", access: "ro"}); drawTables(); render(); };
 $("add_remote").onclick = () => { S.remote.push({name: "remote" + (S.remote.length + 1), url: "https://", auth: "bearer"}); drawTables(); render(); };
-$("regen").onclick = () => { if (confirm("Make new tokens? Anything already configured with the old ones must be updated.")) { S.tok_ssh = token(); S.tok_mcpo = token(); toForm(); render(); } };
-$("reset").onclick = () => { if (confirm("Replace your inputs with the example values?")) { S = JSON.parse(JSON.stringify(EXAMPLE)); S.tok_ssh = token(); S.tok_mcpo = token(); toForm(); render(); } };
+$("regen").onclick = () => { if (confirm("Make new tokens? Anything already configured with the old ones must be updated.")) { S.tok_ssh = token(); S.tok_mcpo = token(); S.tok_apps = token(); toForm(); render(); } };
+$("reset").onclick = () => { if (confirm("Replace your inputs with the example values?")) { S = JSON.parse(JSON.stringify(EXAMPLE)); S.tok_ssh = token(); S.tok_mcpo = token(); S.tok_apps = token(); toForm(); render(); } };
 $("clear").onclick = () => { if (confirm("Remove the saved inputs and tokens from this browser?")) { localStorage.removeItem(KEY); load(); toForm(); render(); } };
 $("export").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], {type: "application/json"})); a.download = "owui-site-settings.json"; a.click(); };
 $("importb").onclick = () => $("importf").click();
 $("importf").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { S = JSON.parse(t); load_fill(); toForm(); render(); } catch (x) { alert("Not a settings file: " + x.message); } }); };
-function load_fill() { for (const k in EXAMPLE) if (S[k] === undefined) S[k] = JSON.parse(JSON.stringify(EXAMPLE[k])); if (!S.tok_ssh) S.tok_ssh = token(); if (!S.tok_mcpo) S.tok_mcpo = token(); }
+function load_fill() { for (const k in EXAMPLE) if (S[k] === undefined) S[k] = JSON.parse(JSON.stringify(EXAMPLE[k])); if (!S.tok_ssh) S.tok_ssh = token(); if (!S.tok_mcpo) S.tok_mcpo = token(); if (!S.tok_apps) S.tok_apps = token(); }
 
 $("disc_apply").onclick = applyDiscovery;
 $("disc_clear").onclick = () => { $("disc_in").value = ""; $("disc_res").innerHTML = ""; };
